@@ -114,7 +114,11 @@
     color:var(--ink-2);text-decoration:underline;cursor:pointer}
 
   .controles{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-top:4px}
-  .tab-grade{min-width:1500px}
+  .tab-grade{min-width:1080px}
+  .tab-grade td .fora{border-bottom:1px dotted var(--vermelho)}
+  .graficos2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .graficos2 canvas{height:210px}
+  @media (max-width:760px){.graficos2{grid-template-columns:1fr}}
   .tab-grade tr.venc td{background:#F3EEE2;cursor:pointer;text-align:left;font-size:.82rem;padding-top:9px;padding-bottom:9px;
     border-top:2px solid #E2D8C0;position:sticky;left:0}
   .tab-grade tr.venc:hover td{background:#EFE6D2}
@@ -165,7 +169,7 @@
     <div class="lista">
       <table class="tab-ativos">
         <thead id="cabeca"></thead>
-        <tbody id="corpo"><tr><td colspan="17" class="carregando">…</td></tr></tbody>
+        <tbody id="corpo"><tr><td colspan="18" class="carregando">…</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -179,7 +183,7 @@
 (function () {
   "use strict";
   var BASE = null, GRADE = null, pedidoGrade = null, LISTA = [], FILTROS = null;
-  var TIPO = "todos", ATUAL = null, ABERTOS = null, LADO = "ambas", FAIXA = "perto", TODOS_VENC = false;
+  var TIPO = "todos", ATUAL = null, ABERTOS = null, LADO = "ambas", FAIXA = "perto", TODOS_VENC = false, VIS = "gregas";
   var ordem = { col: "volume_med21", asc: false };
   var $ = function (id) { return document.getElementById(id); };
   var TIPOS = [["todos", "Todos"], ["acao", "Ações"], ["etf", "ETFs"], ["bdr", "BDRs"]];
@@ -189,6 +193,7 @@
   // com rank e percentil. [chave, rotulo, classe, grupo]
   var COLUNAS = [
     ["ticker", "Ativo", "esq", ""], ["preco", "Último", "", ""], ["var_dia", "Var.", "", ""],
+    ["iv", "IV 1m", "", "Geral"], ["iv_hv", "IV ÷ HV", "", "Geral"],
     ["iv_calls_rank", "IV rank", "", "CALLs"], ["iv_calls_percentil", "Perc.", "", "CALLs"], ["iv_calls", "Vol. impl.", "", "CALLs"],
     ["dif_cp", "Calls − puts", "", "Dif."],
     ["iv_puts_rank", "IV rank", "", "PUTs"], ["iv_puts_percentil", "Perc.", "", "PUTs"], ["iv_puts", "Vol. impl.", "", "PUTs"],
@@ -320,12 +325,13 @@
         encodeURIComponent(x.t) + '">' + x.t + "</a></td><td>" + num(o.preco) + "</td>" +
         '<td class="' + (o.var_dia > 0 ? "pos" : o.var_dia < 0 ? "neg" : "") + '">' +
           (o.var_dia === null || o.var_dia === undefined ? '<span class="na">—</span>' : (o.var_dia > 0 ? "+" : "") + brl(o.var_dia, 2) + "%") + "</td>" +
+        "<td>" + num(o.iv, 1, "%") + "</td><td>" + num(o.iv_hv, 2, "×") + "</td>" +
         "<td>" + rank(o.iv_calls_rank) + "</td><td>" + rank(o.iv_calls_percentil) + "</td><td>" + num(o.iv_calls, 1, "%") + "</td>" +
         "<td>" + (o.dif_cp === null ? '<span class="na">—</span>' : (o.dif_cp > 0 ? "+" : "") + brl(o.dif_cp, 1)) + "</td>" +
         "<td>" + rank(o.iv_puts_rank) + "</td><td>" + rank(o.iv_puts_percentil) + "</td><td>" + num(o.iv_puts, 1, "%") + "</td>" +
         "<td>" + rank(o.hv_ewma_rank) + "</td><td>" + rank(o.hv_ewma_percentil) + "</td><td>" + num(o.hv_ewma, 1, "%") + "</td>" +
         "<td>" + grande(o.volume) + "</td><td>" + inteiro(o.negocios) + "</td><td>" + grande(o.volume_med21) + "</td></tr>";
-    }).join("") || '<tr><td colspan="17" class="carregando">Nenhum ativo passa nesses filtros.</td></tr>';
+    }).join("") || '<tr><td colspan="18" class="carregando">Nenhum ativo passa nesses filtros.</td></tr>';
   }
   function mostrarLista(empurrar) {
     ATUAL = null;
@@ -348,6 +354,7 @@
     if (ABERTOS && ABERTOS.length) q.set("v", ABERTOS.join(","));
     if (LADO !== "ambas") q.set("lado", LADO);
     if (FAIXA !== "perto") q.set("faixa", FAIXA);
+    if (VIS !== "gregas") q.set("vis", VIS);
     return location.pathname + "?" + q.toString();
   }
   function abrir(t, empurrar) {
@@ -355,11 +362,12 @@
     if (!BASE.ativos[t]) return false;
     var mudou = ATUAL !== t;
     ATUAL = t;
-    if (mudou) { ABERTOS = null; LADO = "ambas"; FAIXA = "perto"; TODOS_VENC = false; }
+    if (mudou) { ABERTOS = null; LADO = "ambas"; FAIXA = "perto"; TODOS_VENC = false; VIS = "gregas"; }
     var q = new URLSearchParams(location.search);
     if (!empurrar && q.get("t") === t) {
       if (q.get("v")) ABERTOS = q.get("v").split(",").filter(Boolean);
       LADO = q.get("lado") || LADO; FAIXA = q.get("faixa") || FAIXA;
+      if (VISOES[q.get("vis")]) VIS = q.get("vis");
     }
     $("vista-lista").hidden = true; $("vista-ativo").hidden = false; $("voltar").hidden = false;
     document.title = t + " · Opções — Muita Ação";
@@ -396,26 +404,107 @@
       "</div>" +
       '<div class="grafico"><h3>IV 1m nos últimos 12 meses</h3><div class="o" id="g-iv-o">Carregando…</div>' +
         '<canvas id="g-iv"></canvas></div>' +
+      '<div class="graficos2"><div class="grafico"><h3>Estrutura a termo</h3><div class="o" id="g-termo-o"></div>' +
+        '<canvas id="g-termo"></canvas></div><div class="grafico"><h3>Smile</h3><div class="o" id="g-smile-o"></div>' +
+        '<canvas id="g-smile"></canvas></div></div>' +
       '<h2 class="sec">Séries negociadas no pregão</h2>' +
       '<div id="grade"><div class="carregando">Carregando as séries…</div></div>';
   }
   function cartao(n, v, o) {
     return '<div class="cartao"><div class="n">' + n + '</div><div class="v">' + v + '</div><div class="o">' + (o || "") + "</div></div>";
   }
+  // ---------- colunas da tabela de series ----------
+  // [rotulo, explicacao, classe, valor(serie, contexto)]. As de sempre e, por
+  // visao, as gregas, as de quem VENDE (venda coberta da call, venda da put) e
+  // as de liquidez e posicao em aberto (revisao do trader, 30/11/2026)
+  function pct(v, casas, sinal) {
+    if (v === null || v === undefined || !isFinite(v)) return '<span class="na">—</span>';
+    return (sinal && v > 0 ? "+" : "") + brl(v, casas === undefined ? 2 : casas) + "%";
+  }
+  function taxaVE(s, cx) { return s[14] === null || s[14] === undefined ? null : s[14] / (cx.call ? cx.S : s[2]) * 100; }
+  function breakEven(s, cx) { return cx.call ? cx.S - s[5] : s[2] - s[5]; }
+  var COLS_BASE = [
+    ["Código", "", "esq", function (s) { return esc(s[0]); }],
+    ["Tipo", "", "esq", function (s, cx) { return '<span class="tag ' + (cx.call ? "c" : "p") + '">' + (cx.call ? "CALL" : "PUT") + "</span>"; }],
+    ["Strike", "", "", function (s) { return brl(s[2]); }],
+    ["Dist.", "strike ÷ cotação − 1", "", function (s, cx) { return pct((s[2] / cx.S - 1) * 100, 1, true); }],
+    ["", "", "esq", function (s, cx) { return Math.abs(s[2] / cx.S - 1) <= 0.01 ? "ATM" : cx.itm ? "ITM" : "OTM"; }],
+    ["Último", "último negócio do pregão", "", function (s) {
+      var fora = s[24] && s[25] && (s[5] < s[24] || s[5] > s[25]);
+      return fora ? '<span class="fora" title="último negócio fora da melhor compra e venda do fechamento (' + brl(s[24]) + " × " +
+        brl(s[25]) + ')">' + brl(s[5]) + "</span>" : brl(s[5]);
+    }],
+    ["Negócios", "", "", function (s) { return inteiro(s[6]); }],
+    ["IV", "volatilidade implícita", "", function (s, cx) { return cx.ivTxt; }]
+  ];
+  var VISOES = {
+    gregas: { nome: "Gregas", cols: [
+      ["Delta", "", "", function (s) { return num(s[10], 3); }],
+      ["Gama", "", "", function (s) { return num(s[11], 4); }],
+      ["Theta (R$)", "R$ por dia útil, por opção", "", function (s) { return num(s[12], 4); }],
+      ["Theta (%)", "theta ÷ prêmio, por dia útil", "", function (s) { return num(s[16], 2, "%"); }],
+      ["Vega", "centavos por 1 ponto de vol", "", function (s) { return num(s[13] === null || s[13] === undefined ? null : s[13] * 100, 2); }],
+      ["Prob. ITM", "probabilidade de vencer dentro do dinheiro pelo Black-Scholes (neutra a risco: usa o juro, não o retorno esperado; não é a chance de lucro)", "",
+        function (s) { return num(s[17], 1, "%"); }],
+      ["VE", "valor extrínseco: prêmio menos o valor intrínseco, em R$ (só nas séries dentro do dinheiro). Na put, que é europeia, o intrínseco usa o strike descontado pelo juro", "",
+        function (s, cx) { return cx.itm && s[14] !== undefined ? num(s[14], 2) : '<span class="na"></span>'; }],
+      ["Prêmio % da cotação", "prêmio ÷ última cotação do ativo", "", function (s) { return brl(s[8], 2) + "%"; }]
+    ] },
+    venda: { nome: "Para quem vende", cols: [
+      ["VE (R$)", "valor extrínseco: a parte do prêmio que é renda para quem vende (fora do dinheiro, o prêmio inteiro)", "",
+        function (s) { return num(s[14], 2); }],
+      ["Taxa", "valor extrínseco ÷ capital: a cotação na venda coberta da call, o strike na venda da put. É o ganho se a cotação não mudar até o vencimento", "",
+        function (s, cx) { return pct(taxaVE(s, cx)); }],
+      ["Taxa a.m.", "a taxa levada a 21 pregões, composta", "", function (s, cx) {
+        var x = taxaVE(s, cx);
+        return pct(x === null || s[4] < 1 ? null : (Math.pow(1 + x / 100, 21 / s[4]) - 1) * 100);
+      }],
+      ["Se exercido", "venda coberta da call: (strike + prêmio − cotação) ÷ cotação, o ganho máximo", "",
+        function (s, cx) { return cx.call ? pct((s[2] + s[5] - cx.S) / cx.S * 100, 2, true) : '<span class="na"></span>'; }],
+      ["Break-even", "venda coberta: cotação − prêmio; venda da put: strike − prêmio (o preço efetivo de compra se exercida)", "",
+        function (s, cx) { return brl(breakEven(s, cx)); }],
+      ["Proteção", "quanto a cotação pode cair até o break-even", "", function (s, cx) {
+        return pct((cx.S - breakEven(s, cx)) / cx.S * 100, 1);
+      }],
+      ["Prêmio % do strike", "prêmio ÷ strike", "", function (s) { return num(s[15], 2, "%"); }]
+    ] },
+    liquidez: { nome: "Liquidez e posição", cols: [
+      ["Volume", "", "", function (s) { return grande(s[7]); }],
+      ["Compra", "melhor oferta de compra que sobrou no fechamento", "", function (s) { return num(s[24], 2); }],
+      ["Venda", "melhor oferta de venda que sobrou no fechamento", "", function (s) { return num(s[25], 2); }],
+      ["Spread", "(venda − compra) ÷ meio, no fechamento", "", function (s) {
+        return pct(s[24] && s[25] ? (s[25] - s[24]) / ((s[25] + s[24]) / 2) * 100 : null, 0);
+      }],
+      ["Em aberto", "posição em aberto total, em opções", "", function (s) { return inteiro(s[21]); }],
+      ["Var. em aberto", "variação da posição em aberto contra o pregão anterior", "", function (s) {
+        return s[26] === null || s[26] === undefined ? '<span class="na">—</span>' : (s[26] > 0 ? "+" : "") + brl(s[26], 0);
+      }],
+      ["Coberto", "posição lançada coberta (com o ativo depositado)", "", function (s) { return inteiro(s[18]); }],
+      ["Travado", "posição travada (lançador também titular de outra série)", "", function (s) { return inteiro(s[19]); }],
+      ["Descoberto", "posição lançada descoberta", "", function (s) { return inteiro(s[20]); }],
+      ["IQ", "índice de qualidade: número de titulares ÷ número de lançadores na B3 (contas, não contratos)", "",
+        function (s) { return num(s[22], 2); }]
+    ] }
+  };
   function desenharGrade() {
     var t = ATUAL, g = GRADE && GRADE.ativos && GRADE.ativos[t];
     if (!GRADE) { $("grade").innerHTML = '<div class="carregando">Não consegui carregar as séries.</div>'; $("g-iv-o").textContent = ""; return; }
     if (!g) { $("grade").innerHTML = '<div class="carregando">Sem séries para este ativo.</div>'; return; }
     // grafico da IV 1m
-    var serie = [];
-    (g.historico_iv || []).forEach(function (v, i) { if (v !== null) serie.push([GRADE.datas[i], v]); });
+    // a vol historica EWMA vai como SERIE, pregao a pregao (revisao do
+    // trader: a linha reta da HV de hoje comparava a IV de um ano com a HV de um dia)
+    var serie = [], hv2 = [];
+    (g.historico_iv || []).forEach(function (v, i) {
+      if (v !== null) { serie.push([GRADE.datas[i], v]); hv2.push(g.historico_hv ? g.historico_hv[i] : null); }
+    });
     var a = BASE.ativos[t];
-    var hvRef = a.hv_ewma || a.hv21, hvNome = a.hv_ewma ? "hist. EWMA" : "hist. 21d";
+    var temHv = hv2.some(function (v) { return v !== null; });
+    var hvRef = temHv ? null : (a.hv_ewma || a.hv21);
     $("g-iv-o").textContent = serie.length
-      ? serie.length + " pregões com IV" + (hvRef ? " · tracejado: vol. histórica " + (a.hv_ewma ? "EWMA" : "de 21 dias") +
-        " hoje (" + brl(hvRef, 1) + "%)" : "")
+      ? serie.length + " pregões com IV" + (temHv ? " · tracejado: vol. histórica EWMA de cada pregão"
+        : hvRef ? " · tracejado: vol. histórica hoje (" + brl(hvRef, 1) + "%)" : "")
       : "Sem IV suficiente para o gráfico.";
-    desenhar($("g-iv"), serie, "#10233B", { casas: 1, suf: "%", ref: hvRef, refNome: hvNome });
+    desenhar($("g-iv"), serie, "#10233B", { casas: 1, suf: "%", ref: hvRef, refNome: "hist.", linha2: temHv ? hv2 : null });
 
     // vencimentos: total de negocios por vencimento, para escolher o padrao
     var porVenc = {};
@@ -444,7 +533,8 @@
       return TODOS_VENC || ABERTOS.indexOf(v.venc) >= 0 || v.neg >= Math.max(5, maxNeg * 0.02);
     });
     var escondidos = vencs.length - mostrar.length;
-    var S = g.preco, NCOL = 22, fora = 0;
+    var S = g.preco, fora = 0;
+    var COLS = COLS_BASE.concat(VISOES[VIS].cols), NCOL = COLS.length;
     function linhaSerie(s) {
       var call = s[1] === "C", itm = call ? s[2] < S : s[2] > S;
       // serie fina (1 negocio, ou premio ate 3 centavos): um centavo muda a IV
@@ -458,18 +548,11 @@
       if (orig && s[9] !== null) ivTxt = '<span class="emp" title="' + (orig === "par"
         ? "IV da " + (call ? "put" : "call") + " do mesmo strike (fora do dinheiro): o prêmio desta série é quase todo valor intrínseco"
         : "IV no dinheiro do vencimento: o prêmio desta série é quase todo valor intrínseco") + '">' + ivTxt + "</span>";
+      var cx = { S: S, call: call, itm: itm, ivTxt: ivTxt };
       return '<tr' + (cls ? ' class="' + cls + '"' : "") + (fino ? ' title="' + (s[6] <= 1 ? "um negócio só" : "prêmio de até R$ 0,03") +
-        ': IV e gregas pouco confiáveis"' : "") + '><td class="esq">' + esc(s[0]) + '</td><td class="esq"><span class="tag ' +
-        (call ? "c" : "p") + '">' + (call ? "CALL" : "PUT") + "</span></td><td>" + brl(s[2]) + '</td><td class="esq">' +
-        (Math.abs(s[2] / S - 1) <= 0.01 ? "ATM" : itm ? "ITM" : "OTM") + "</td><td>" + brl(s[5]) + "</td><td>" +
-        // VE so quando ha valor intrinseco: fora do dinheiro o premio inteiro e extrinseco
-        (itm && s[14] !== undefined ? num(s[14], 2) : '<span class="na"></span>') + "</td><td>" +
-        num(s[15], 2, "%") + "</td><td>" + brl(s[8], 2) + "%</td><td>" + inteiro(s[6]) + "</td><td>" + grande(s[7]) +
-        "</td><td>" + ivTxt + "</td><td>" + num(s[10], 3) + "</td><td>" + num(s[11], 4) + "</td><td>" +
-        num(s[12], 4) + "</td><td>" + num(s[16], 2, "%") + "</td><td>" +
-        num(s[13] === null || s[13] === undefined ? null : s[13] * 100, 2) + "</td><td>" + num(s[17], 1, "%") + "</td>" +
-        "<td>" + inteiro(s[21]) + "</td><td>" + inteiro(s[18]) + "</td><td>" + inteiro(s[19]) + "</td><td>" +
-        inteiro(s[20]) + "</td><td>" + num(s[22], 2) + "</td></tr>";
+        ': IV e gregas pouco confiáveis"' : "") + ">" + COLS.map(function (c) {
+          return "<td" + (c[2] ? ' class="' + c[2] + '"' : "") + ">" + c[3](s, cx) + "</td>";
+        }).join("") + "</tr>";
     }
     var corpo = "";
     mostrar.forEach(function (v) {
@@ -480,7 +563,10 @@
         " · " + v.n + " séries · " + inteiro(v.neg) + " negócios</span></td></tr>";
       if (!aberto) return;
       var doVenc = g.series.filter(function (s) { return s[3] === v.venc && (LADO === "ambas" || s[1] === LADO); });
-      var linhas = doVenc.filter(function (s) { return FAIXA === "todas" || Math.abs(s[2] / S - 1) <= 0.15; });
+      var linhas = doVenc.filter(function (s) {
+        if (FAIXA === "delta") return s[10] !== null && s[10] !== undefined && Math.abs(s[10]) >= 0.10 && Math.abs(s[10]) <= 0.90;
+        return FAIXA === "todas" || Math.abs(s[2] / S - 1) <= 0.15;
+      });
       fora += doVenc.length - linhas.length;
       linhas.sort(function (a, b) { return a[2] - b[2] || (a[1] < b[1] ? -1 : 1); });
       var marcou = false;
@@ -496,34 +582,56 @@
       '<div class="controles"><div class="chips" id="ch-lado">' + [["ambas", "Calls e puts"], ["C", "Calls"], ["P", "Puts"]].map(function (l) {
           return '<button data-lado="' + l[0] + '" aria-pressed="' + (LADO === l[0]) + '">' + l[1] + "</button>";
         }).join("") + '</div><div class="chips" id="ch-faixa">' +
-        [["perto", "Strike a até 15% do preço"], ["todas", "Todos os strikes"]].map(function (l) {
+        [["perto", "Strike a até 15% do preço"], ["delta", "Delta de 0,10 a 0,90"], ["todas", "Todos os strikes"]].map(function (l) {
           return '<button data-faixa="' + l[0] + '" aria-pressed="' + (FAIXA === l[0]) + '">' + l[1] + "</button>";
         }).join("") + '</div><div class="chips" id="ch-venc"><button data-acao="abrir">Abrir todos</button>' +
         '<button data-acao="fechar">Fechar todos</button></div></div>' +
+      '<div class="controles"><div class="chips" id="ch-vis">' + Object.keys(VISOES).map(function (k) {
+          return '<button data-vis="' + k + '" aria-pressed="' + (VIS === k) + '">' + VISOES[k].nome + "</button>";
+        }).join("") + "</div>" +
+        "</div>" +
       '<p class="sub">Clique num vencimento para abrir ou fechar as séries dele; dá para deixar vários abertos.</p>' +
-      '<div class="lista"><table class="tab-grade"><thead><tr><th class="esq">Código</th><th class="esq">Tipo</th>' +
-        '<th>Strike</th><th class="esq"></th><th>Último</th>' +
-        '<th title="valor extrínseco: prêmio menos o valor intrínseco, em R$ (só nas séries dentro do dinheiro). Na put, que é europeia, o intrínseco usa o strike descontado pelo juro">VE</th>' +
-        '<th title="prêmio ÷ strike">Prêmio % do strike</th><th title="prêmio ÷ última cotação do ativo">Prêmio % da cotação</th>' +
-        "<th>Negócios</th><th>Volume</th><th>IV</th><th>Delta</th><th>Gama</th>" +
-        '<th title="R$ por dia útil">Theta (R$)</th><th title="theta ÷ prêmio, por dia útil">Theta (%)</th>' +
-        '<th title="centavos por 1 ponto de vol">Vega</th>' +
-        '<th title="probabilidade de vencer dentro do dinheiro pelo Black-Scholes (neutra a risco: usa o juro, não o retorno esperado)">Prob. ITM</th>' +
-        '<th title="posição em aberto total, em opções, do fim do pregão de ' + dataBR(GRADE.posicoes_data || GRADE.data) + '">Em aberto' +
-          (GRADE.posicoes_data && GRADE.posicoes_data !== GRADE.data ? " (" + dataBR(GRADE.posicoes_data).slice(0, 5) + ")" : "") + "</th>" +
-        '<th title="posição lançada coberta (com o ativo depositado)">Coberto</th>' +
-        '<th title="posição travada (lançador também titular de outra série)">Travado</th>' +
-        '<th title="posição lançada descoberta">Descoberto</th>' +
-        '<th title="índice de qualidade: número de titulares ÷ número de lançadores na B3 (contas, não contratos)">IQ</th>' +
+      '<div class="lista"><table class="tab-grade"><thead><tr>' + COLS.map(function (c) {
+          return "<th" + (c[2] ? ' class="' + c[2] + '"' : "") + (c[1] ? ' title="' + esc(c[1]) + '"' : "") + ">" + c[0] + "</th>";
+        }).join("") +
         "</tr></thead><tbody>" + corpo + "</tbody></table></div>" +
       (escondidos ? '<button class="mais" id="todos-venc">Mostrar mais ' + escondidos + " vencimentos com poucos negócios</button>"
                   : TODOS_VENC ? '<button class="mais" id="todos-venc">Esconder os pouco negociados</button>' : "") +
       '<p class="lista-conta">Só as séries com negócio no pregão' +
         (GRADE.posicoes_data ? " · posição em aberto do fim do pregão de " + dataBR(GRADE.posicoes_data) +
           " (a B3 publica na madrugada seguinte)" : "") +
-        (fora ? " · " + fora + " com strike a mais de 15% do preço fora (botão “Todos os strikes”)" : "") +
+        (fora ? " · " + fora + (FAIXA === "delta" ? " com delta fora de 0,10 a 0,90 (ou sem delta)" : " com strike a mais de 15% do preço") +
+          " fora (botão “Todos os strikes”)" : "") +
         ". Fundo bege: dentro do dinheiro. Cinza: um negócio só ou prêmio de até R$ 0,03 (IV pouco confiável). " +
         "IV em itálico: série dentro do dinheiro, com a IV do outro lado no mesmo strike ou a do vencimento.</p>";
+    desenharTermo(g);
+    desenharSmile(g, ABERTOS);
+  }
+  var CORES = ["#10233B", "#8A6D12", "#1C7F4D"];
+  function desenharTermo(g) {
+    var atmV = (g.atm || []).filter(function (x) { return x[1] >= 1; });
+    var maxN = Math.max.apply(null, atmV.map(function (x) { return x[3]; }).concat([0]));
+    var pts = atmV.filter(function (x) { return x[3] >= Math.max(3, maxN * 0.05); }).map(function (x) {
+      return [x[1], x[2], dataBR(x[0]) + " · " + x[1] + " pregões · " + inteiro(x[3]) + " negócios"];
+    });
+    $("g-termo-o").textContent = "IV no dinheiro de cada vencimento, pelos pregões até vencer (só vencimentos com pelo menos 5% dos negócios do mais negociado)";
+    desenharXY($("g-termo"), [{ pts: pts, cor: CORES[0] }], { xFmt: function (v) { return brl(v, 0); }, xNome: "pregões",
+      vazio: "Vencimentos insuficientes para a curva." });
+  }
+  function desenharSmile(g, abertos) {
+    var S = g.preco, linhas = [];
+    (abertos || []).filter(function (v) { return v >= GRADE.data; }).slice(0, 3).forEach(function (v, i) {
+      // so a IV da propria serie, do lado FORA do dinheiro, com mais de um negocio
+      var pts = g.series.filter(function (s) {
+        return s[3] === v && s[4] >= 1 && s[9] !== null && !s[23] && s[6] > 1 && s[5] > 0.03 &&
+          (s[1] === "C" ? s[2] >= S : s[2] <= S) && Math.abs(s[2] / S - 1) <= 0.25;
+      }).map(function (s) { return [s[2], s[9], s[0] + " · strike " + brl(s[2]) + " · " + inteiro(s[6]) + " negócios"]; });
+      pts.sort(function (a, b) { return a[0] - b[0]; });
+      if (pts.length >= 2) linhas.push({ pts: pts, cor: CORES[i], nome: dataBR(v).slice(0, 5) });
+    });
+    $("g-smile-o").textContent = "IV por strike nos vencimentos abertos (até 3): puts abaixo do preço, calls acima; só séries com mais de um negócio";
+    desenharXY($("g-smile"), linhas, { xFmt: function (v) { return brl(v, v < 20 ? 2 : 0); }, xRef: S, xRefNome: "R$ " + brl(S),
+      vazio: "Abra um vencimento com séries fora do dinheiro para ver o smile." });
   }
 
   // ---------- grafico de linha (o mesmo das fichas, com mira) ----------
@@ -545,6 +653,7 @@
     }
     var mg = { e: 46, d: 10, t: 14, b: 22 };
     var vs = serie.map(function (p) { return p[1]; });
+    if (opt.linha2) vs = vs.concat(opt.linha2.filter(function (v) { return v !== null; }));
     var min = Math.min.apply(null, vs), max = Math.max.apply(null, vs);
     if (opt.ref) { min = Math.min(min, opt.ref); max = Math.max(max, opt.ref); }
     if (max === min) { max += 1; min -= 1; }
@@ -571,6 +680,15 @@
     ctx.strokeStyle = cor; ctx.lineWidth = 1.8; ctx.lineJoin = "round"; ctx.stroke();
     ctx.beginPath(); ctx.arc(px(serie.length - 1), py(serie[serie.length - 1][1]), 3.5, 0, 7);
     ctx.fillStyle = cor; ctx.fill();
+    if (opt.linha2) {
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(138,109,18,.85)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); var pen = false;
+      opt.linha2.forEach(function (v, i) {
+        if (v === null) { pen = false; return; }
+        if (pen) ctx.lineTo(px(i), py(v)); else { ctx.moveTo(px(i), py(v)); pen = true; }
+      });
+      ctx.stroke(); ctx.restore();
+    }
     if (opt.ref) {
       var yr = Math.round(py(opt.ref)) + .5;
       ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(138,109,18,.75)"; ctx.lineWidth = 1;
@@ -578,14 +696,98 @@
       ctx.fillStyle = "#8A6D12"; ctx.font = "600 10px Poppins, Arial"; ctx.textAlign = "left";
       ctx.fillText((opt.refNome || "") + " " + brl(opt.ref, 1) + (opt.suf || ""), mg.e + 6, yr - 5);
     }
-    canvas._linha = { serie: serie, L: L, A: A, e: mg.e, d: mg.d, t: mg.t, b: mg.b, py: py, px: px, cor: cor, dpr: dpr,
+    canvas._linha = { serie: serie, linha2: opt.linha2 || null, L: L, A: A, e: mg.e, d: mg.d, t: mg.t, b: mg.b, py: py, px: px, cor: cor, dpr: dpr,
                       suf: opt.suf || "", foto: ctx.getImageData(0, 0, canvas.width, canvas.height) };
   }
+  function desenharXY(canvas, linhas, opt) {
+    var dpr = window.devicePixelRatio || 1;
+    var L = canvas.clientWidth, A = canvas.clientHeight;
+    canvas.width = L * dpr; canvas.height = A * dpr;
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, L, A);
+    canvas._args = [linhas, opt]; canvas._xy = null;
+    var todos = [];
+    linhas.forEach(function (l) { l.pts.forEach(function (p) { todos.push(p); }); });
+    if (todos.length < 2) {
+      ctx.fillStyle = "rgba(16,35,59,.42)"; ctx.font = "13px Poppins, Arial";
+      ctx.fillText(opt.vazio || "Sem dados.", 12, A / 2);
+      return;
+    }
+    var mg = { e: 46, d: 12, t: 16, b: 24 };
+    var xs = todos.map(function (p) { return p[0]; }), ys = todos.map(function (p) { return p[1]; });
+    if (opt.xRef) xs.push(opt.xRef);
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    if (x1 === x0) { x1 += 1; x0 -= 1; }
+    if (y1 === y0) { y1 += 1; y0 -= 1; }
+    var fy = (y1 - y0) * 0.1; y0 = Math.max(0, y0 - fy); y1 += fy;
+    var fx = (x1 - x0) * 0.03; x0 -= fx; x1 += fx;
+    var px = function (x) { return mg.e + (L - mg.e - mg.d) * (x - x0) / (x1 - x0); };
+    var py = function (y) { return mg.t + (A - mg.t - mg.b) * (1 - (y - y0) / (y1 - y0)); };
+    ctx.strokeStyle = "rgba(16,35,59,.10)"; ctx.fillStyle = "rgba(16,35,59,.48)";
+    ctx.font = "10px Poppins, Arial"; ctx.lineWidth = 1;
+    for (var k = 0; k <= 4; k++) {
+      var v = y0 + (y1 - y0) * k / 4, y = Math.round(py(v)) + .5;
+      ctx.beginPath(); ctx.moveTo(mg.e, y); ctx.lineTo(L - mg.d, y); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(brl(v, y1 - y0 < 8 ? 1 : 0) + "%", mg.e - 7, y + 3);
+    }
+    ctx.textAlign = "center";
+    for (k = 0; k <= 4; k++) {
+      var xv = x0 + (x1 - x0) * k / 4;
+      ctx.fillText(opt.xFmt(xv) + (k === 4 && opt.xNome ? " " + opt.xNome : ""), Math.min(L - 30, Math.max(mg.e + 10, px(xv))), A - 7);
+    }
+    if (opt.xRef) {
+      var xr = Math.round(px(opt.xRef)) + .5;
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(138,109,18,.75)";
+      ctx.beginPath(); ctx.moveTo(xr, mg.t); ctx.lineTo(xr, A - mg.b); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = "#8A6D12"; ctx.font = "600 10px Poppins, Arial"; ctx.textAlign = "left";
+      ctx.fillText(opt.xRefNome || "", xr + 4, mg.t + 8);
+    }
+    var hit = [];
+    linhas.forEach(function (l, j) {
+      ctx.beginPath();
+      l.pts.forEach(function (p, i) { if (i) ctx.lineTo(px(p[0]), py(p[1])); else ctx.moveTo(px(p[0]), py(p[1])); });
+      ctx.strokeStyle = l.cor; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.stroke();
+      l.pts.forEach(function (p) {
+        ctx.beginPath(); ctx.arc(px(p[0]), py(p[1]), 2.6, 0, 7); ctx.fillStyle = l.cor; ctx.fill();
+        hit.push({ x: px(p[0]), y: py(p[1]), v: p[1], rot: p[2], cor: l.cor });
+      });
+      if (l.nome && linhas.length > 1) {
+        ctx.fillStyle = l.cor; ctx.font = "600 10px Poppins, Arial"; ctx.textAlign = "right";
+        ctx.fillText(l.nome, L - mg.d, mg.t + 10 + j * 13);
+      }
+    });
+    canvas._xy = { hit: hit, L: L, A: A, dpr: dpr, foto: ctx.getImageData(0, 0, canvas.width, canvas.height) };
+  }
+  function miraXY(c, clientX, clientY) {
+    var g = c._xy, r = c.getBoundingClientRect();
+    var mx = (clientX - r.left) * g.L / r.width, my = (clientY - r.top) * g.A / r.height;
+    var melhor = null, dm = 900;
+    g.hit.forEach(function (h) { var d = (h.x - mx) * (h.x - mx) + (h.y - my) * (h.y - my); if (d < dm) { dm = d; melhor = h; } });
+    if (MIRA && MIRA !== c) tirarMira();
+    var ctx = c.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.putImageData(g.foto, 0, 0);
+    MIRA = c;
+    if (!melhor) { if (DICA) DICA.style.display = "none"; return; }
+    ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+    ctx.beginPath(); ctx.arc(melhor.x, melhor.y, 4.5, 0, 7);
+    ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = melhor.cor; ctx.stroke();
+    if (!DICA) { DICA = document.createElement("div"); DICA.className = "dica"; document.body.appendChild(DICA); }
+    DICA.innerHTML = "<b>" + brl(melhor.v, 1) + "%</b>" + esc(melhor.rot);
+    DICA.style.display = "block";
+    var sx = r.left + melhor.x * r.width / g.L, sy = r.top + melhor.y * r.height / g.A;
+    var lx = sx + 12, ly = sy - DICA.offsetHeight - 12;
+    if (lx + DICA.offsetWidth > window.innerWidth - 8) lx = sx - DICA.offsetWidth - 12;
+    if (ly < 4) ly = sy + 14;
+    DICA.style.left = Math.max(4, lx) + "px"; DICA.style.top = ly + "px";
+  }
   function tirarMira() {
-    if (MIRA && MIRA._linha) {
+    var foto = MIRA && (MIRA._linha ? MIRA._linha.foto : MIRA._xy ? MIRA._xy.foto : null);
+    if (foto) {
       var cx = MIRA.getContext("2d");
       cx.setTransform(1, 0, 0, 1, 0, 0);
-      cx.putImageData(MIRA._linha.foto, 0, 0);
+      cx.putImageData(foto, 0, 0);
     }
     MIRA = null;
     if (DICA) DICA.style.display = "none";
@@ -606,7 +808,8 @@
     ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7);
     ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = g.cor; ctx.stroke();
     if (!DICA) { DICA = document.createElement("div"); DICA.className = "dica"; document.body.appendChild(DICA); }
-    DICA.innerHTML = "<b>" + brl(g.serie[i][1], 1) + g.suf + "</b>" + dataCurta(g.serie[i][0]);
+    DICA.innerHTML = "<b>" + brl(g.serie[i][1], 1) + g.suf + "</b>" + dataCurta(g.serie[i][0]) +
+      (g.linha2 && g.linha2[i] !== null ? "<br>hist. EWMA " + brl(g.linha2[i], 1) + g.suf : "");
     DICA.style.display = "block";
     var sx = r.left + x * r.width / g.L, sy = r.top + y * r.height / g.A;
     var lx = sx + 12, ly = sy - DICA.offsetHeight - 12;
@@ -616,12 +819,15 @@
   }
   document.addEventListener("mousemove", function (ev) {
     var c = ev.target;
-    if (c && c.tagName === "CANVAS" && c._linha) mira(c, ev.clientX); else if (MIRA) tirarMira();
+    if (c && c.tagName === "CANVAS" && c._linha) mira(c, ev.clientX);
+    else if (c && c.tagName === "CANVAS" && c._xy) miraXY(c, ev.clientX, ev.clientY);
+    else if (MIRA) tirarMira();
   });
   ["touchstart", "touchmove"].forEach(function (tipo) {
     document.addEventListener(tipo, function (ev) {
       var c = ev.target;
       if (c && c.tagName === "CANVAS" && c._linha && ev.touches.length === 1) mira(c, ev.touches[0].clientX);
+      else if (c && c.tagName === "CANVAS" && c._xy && ev.touches.length === 1) miraXY(c, ev.touches[0].clientX, ev.touches[0].clientY);
     }, { passive: true });
   });
   window.addEventListener("scroll", function () { if (MIRA) tirarMira(); }, { passive: true });
@@ -631,6 +837,10 @@
     redim = setTimeout(function () {
       var c = $("g-iv");
       if (c && !$("vista-ativo").hidden && c._serie) desenhar(c, c._serie, c._cor, c._opt);
+      ["g-termo", "g-smile"].forEach(function (id) {
+        var x = $(id);
+        if (x && !$("vista-ativo").hidden && x._args) desenharXY(x, x._args[0], x._args[1]);
+      });
     }, 150);
   });
 
@@ -662,6 +872,8 @@
     if (ev.target.closest("#todos-venc")) { TODOS_VENC = !TODOS_VENC; desenharGrade(); return; }
     var bf = ev.target.closest("#ch-faixa button");
     if (bf) { FAIXA = bf.dataset.faixa; desenharGrade(); try { history.replaceState({ t: ATUAL }, "", urlAtivo()); } catch (e) {} return; }
+    var bvi = ev.target.closest("#ch-vis button");
+    if (bvi) { VIS = bvi.dataset.vis; desenharGrade(); try { history.replaceState({ t: ATUAL }, "", urlAtivo()); } catch (e) {} return; }
     var bl = ev.target.closest("#ch-lado button");
     if (bl) { LADO = bl.dataset.lado; desenharGrade(); try { history.replaceState({ t: ATUAL }, "", urlAtivo()); } catch (e) {} return; }
     var tr = ev.target.closest(".tab-ativos tbody tr[data-t]");
@@ -716,6 +928,14 @@
       "<p><b>Gregas</b> por série: delta, gama, theta (R$ por dia útil, por opção) e vega (em centavos por 1 ponto de vol). " +
       "<b>% do prêmio</b> = prêmio ÷ preço do ativo. <b>Prob. ITM</b> é a probabilidade neutra a risco de vencer dentro do " +
       "dinheiro: não é a chance de lucro de quem compra ou vende.</p>" +
+      "<p><b>Para quem vende.</b> Taxa = valor extrínseco ÷ capital (a cotação na venda coberta da call, o strike na venda da put): " +
+      "o ganho se a cotação não mudar até o vencimento; ao mês, composta por 21 pregões. Se exercido = (strike + prêmio − cotação) ÷ cotação. " +
+      "Break-even: cotação − prêmio na venda coberta, strike − prêmio na venda da put. Não considera custos, impostos nem a margem exigida.</p>" +
+      "<p><b>Liquidez.</b> Compra e venda são as melhores ofertas que sobraram no livro no fechamento: dizem se havia mercado, " +
+      "não são o preço do dia. Último sublinhado: o último negócio ficou fora delas. A variação da posição em aberto é contra o arquivo " +
+      "da B3 do pregão anterior.</p>" +
+      "<p><b>Estrutura a termo e smile.</b> A IV no dinheiro de cada vencimento, pelo prazo, e a IV de cada strike (puts abaixo do preço, " +
+      "calls acima) nos vencimentos abertos na tabela.</p>" +
       "<p>Ferramenta de consulta de dados de mercado; não é recomendação de compra ou venda de nenhum ativo ou opção.</p>";
     rota();
   }).catch(function () {
