@@ -66,10 +66,12 @@
     font-variant-numeric:tabular-nums;white-space:nowrap}
   tbody tr:last-child td{border-bottom:0}
   .esq{text-align:left}
-  .tab-ativos{min-width:880px;font-size:.8rem}
+  .tab-ativos{min-width:1120px;font-size:.8rem}
+  .tab-ativos tr.grupos th{border-bottom:0;padding-bottom:0;font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ouro-txt,#8A6D12);cursor:default}
+  .tab-ativos tr.grupos th.grupo{border-bottom:2px solid #E8DFC8;text-align:center}
+  .pos{color:#1C7F4D}.neg{color:#B5392B}
   .tab-ativos td,.tab-ativos th{padding-left:8px;padding-right:8px}
   .tab-ativos td:first-child{font-weight:700}
-  .tab-ativos td:nth-child(2){color:var(--ink-2);max-width:150px;overflow:hidden;text-overflow:ellipsis}
   .tab-ativos tbody tr:hover{background:#FFFBEF;cursor:pointer}
   td a.lk{color:inherit;text-decoration:none}
   td a.lk:hover{text-decoration:underline}
@@ -112,7 +114,7 @@
     color:var(--ink-2);text-decoration:underline;cursor:pointer}
 
   .controles{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-top:4px}
-  .tab-grade{min-width:900px}
+  .tab-grade{min-width:1180px}
   .tab-grade td:first-child{font-weight:700}
   .tab-grade tr.itm td{background:#FBF8F1}
   .tab-grade tr.objeto td{background:var(--ink);color:#fff;font-weight:700;font-size:.74rem;
@@ -155,8 +157,8 @@
     <p class="lista-conta" id="lista-conta"></p>
     <div class="lista">
       <table class="tab-ativos">
-        <thead><tr id="cabeca"></tr></thead>
-        <tbody id="corpo"><tr><td colspan="11" class="carregando">…</td></tr></tbody>
+        <thead id="cabeca"></thead>
+        <tbody id="corpo"><tr><td colspan="17" class="carregando">…</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -174,11 +176,18 @@
   var ordem = { col: "volume_med21", asc: false };
   var $ = function (id) { return document.getElementById(id); };
   var TIPOS = [["todos", "Todos"], ["acao", "Ações"], ["etf", "ETFs"], ["bdr", "BDRs"]];
+  // Colunas em grupos, como as telas de opções do mercado (pedido do Ricardo,
+  // 30/11/2026): IV 1m so das calls e so das puts, cada uma com rank e
+  // percentil de 12 meses, a diferenca entre as duas, e a vol. historica EWMA
+  // com rank e percentil. [chave, rotulo, classe, grupo]
   var COLUNAS = [
-    ["ticker", "Ativo", "esq"], ["nome", "Nome", "esq"], ["preco", "Preço"], ["iv", "IV 1m"],
-    ["iv_rank", "IV rank"], ["iv_percentil", "IV percentil"], ["hv21", "Vol. hist. 21d"],
-    ["volume", "Volume (dia)"], ["negocios", "Negócios (dia)"], ["volume_med21", "Volume méd. 21d"],
-    ["pct_calls", "% calls"]
+    ["ticker", "Ativo", "esq", ""], ["preco", "Último", "", ""], ["var_dia", "Var.", "", ""],
+    ["iv_calls_rank", "IV rank", "", "CALLs"], ["iv_calls_percentil", "Perc.", "", "CALLs"], ["iv_calls", "Vol. impl.", "", "CALLs"],
+    ["dif_cp", "Calls − puts", "", "Dif."],
+    ["iv_puts_rank", "IV rank", "", "PUTs"], ["iv_puts_percentil", "Perc.", "", "PUTs"], ["iv_puts", "Vol. impl.", "", "PUTs"],
+    ["hv_ewma_rank", "HV rank", "", "Vol. histórica EWMA"], ["hv_ewma_percentil", "Perc.", "", "Vol. histórica EWMA"],
+    ["hv_ewma", "Vol. hist.", "", "Vol. histórica EWMA"],
+    ["volume", "Volume (dia)", "", ""], ["negocios", "Negócios", "", ""], ["volume_med21", "Volume méd. 21d", "", ""]
   ];
 
   // ---------- formatacao ----------
@@ -216,8 +225,12 @@
         ticker: t, nome: a.nome || "", preco: a.preco, iv: a.iv, iv_rank: a.iv_rank,
         iv_percentil: a.iv_percentil, hv21: a.hv21, volume: a.volume, negocios: a.negocios,
         volume_med21: a.volume_med21, negocios_med21: a.negocios_med21,
+        var_dia: a.var_dia, iv_calls: a.iv_calls, iv_calls_rank: a.iv_calls_rank, iv_calls_percentil: a.iv_calls_percentil,
+        iv_puts: a.iv_puts, iv_puts_rank: a.iv_puts_rank, iv_puts_percentil: a.iv_puts_percentil,
+        dif_cp: (a.iv_calls && a.iv_puts) ? a.iv_calls - a.iv_puts : null,
+        hv_ewma: a.hv_ewma, hv_ewma_rank: a.hv_ewma_rank, hv_ewma_percentil: a.hv_ewma_percentil,
         pct_calls: a.volume ? a.volume_calls / a.volume * 100 : null,
-        iv_hv: a.iv && a.hv21 ? a.iv / a.hv21 : null
+        iv_hv: a.iv && a.hv_ewma ? a.iv / a.hv_ewma : null
       };
       return { t: t, a: a, ord: o };
     });
@@ -233,7 +246,11 @@
       grupos: [
         { nome: "Volatilidade", nota: "IV 1m: vol implícita no dinheiro, interpolada para 21 pregões.", campos: [
           { k: "iv", nome: "IV 1m", unid: "%" }, { k: "iv_rank", nome: "IV rank", unid: "" },
-          { k: "iv_percentil", nome: "IV percentil", unid: "" }, { k: "hv21", nome: "Vol. histórica 21d", unid: "%" },
+          { k: "iv_percentil", nome: "IV percentil", unid: "" },
+          { k: "iv_calls", nome: "IV calls", unid: "%" }, { k: "iv_calls_rank", nome: "IV rank calls", unid: "" },
+          { k: "iv_puts", nome: "IV puts", unid: "%" }, { k: "iv_puts_rank", nome: "IV rank puts", unid: "" },
+          { k: "dif_cp", nome: "IV calls − puts", unid: "p.p." },
+          { k: "hv_ewma", nome: "Vol. histórica EWMA", unid: "%" }, { k: "hv_ewma_rank", nome: "HV rank", unid: "" },
           { k: "iv_hv", nome: "IV ÷ vol. histórica", unid: "×" }] },
         { nome: "Liquidez das opções", campos: [
           { k: "volume_med21", nome: "Volume médio 21d", unid: "mi", mult: 1e6 },
@@ -273,23 +290,35 @@
       if (vb === null || vb === undefined || vb === "") return -1;
       return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * s;
     });
-    $("cabeca").innerHTML = COLUNAS.map(function (k) {
+    // 1a linha: os grupos (colspan); 2a: as colunas, que ordenam
+    var grupos = [];
+    COLUNAS.forEach(function (k) {
+      var g = grupos[grupos.length - 1];
+      if (g && g.nome === k[3]) g.n++; else grupos.push({ nome: k[3], n: 1 });
+    });
+    $("cabeca").innerHTML = '<tr class="grupos">' + grupos.map(function (g) {
+      return '<th colspan="' + g.n + '"' + (g.nome ? ' class="grupo"' : "") + ">" + esc(g.nome) + "</th>";
+    }).join("") + "</tr><tr>" + COLUNAS.map(function (k) {
       var on = ordem.col === k[0];
       return '<th data-col="' + k[0] + '"' + (k[2] ? ' class="' + k[2] + '"' : "") +
         (on ? ' aria-sort="' + (ordem.asc ? "ascending" : "descending") + '"' : "") + ">" + k[1] +
         (on ? (ordem.asc ? " ↑" : " ↓") : "") + "</th>";
-    }).join("");
+    }).join("") + "</tr>";
     $("lista-conta").textContent = linhas.length === LISTA.length
       ? LISTA.length + " ativos com opção negociada no pregão · clique no título de uma coluna para ordenar"
       : linhas.length + " de " + LISTA.length + " ativos passam no filtro";
     $("corpo").innerHTML = linhas.map(function (x) {
       var o = x.ord;
-      return '<tr data-t="' + x.t + '"><td class="esq"><a class="lk" href="?t=' + encodeURIComponent(x.t) + '">' + x.t +
-        '</a></td><td class="esq">' + esc(o.nome || "—") + "</td><td>" + num(o.preco) + "</td><td>" + num(o.iv, 1, "%") +
-        "</td><td>" + rank(o.iv_rank) + "</td><td>" + rank(o.iv_percentil) + "</td><td>" + num(o.hv21, 1, "%") +
-        "</td><td>" + grande(o.volume) + "</td><td>" + inteiro(o.negocios) + "</td><td>" + grande(o.volume_med21) +
-        "</td><td>" + num(o.pct_calls, 0, "%") + "</td></tr>";
-    }).join("") || '<tr><td colspan="11" class="carregando">Nenhum ativo passa nesses filtros.</td></tr>';
+      return '<tr data-t="' + x.t + '"><td class="esq" title="' + esc(o.nome || "") + '"><a class="lk" href="?t=' +
+        encodeURIComponent(x.t) + '">' + x.t + "</a></td><td>" + num(o.preco) + "</td>" +
+        '<td class="' + (o.var_dia > 0 ? "pos" : o.var_dia < 0 ? "neg" : "") + '">' +
+          (o.var_dia === null || o.var_dia === undefined ? '<span class="na">—</span>' : (o.var_dia > 0 ? "+" : "") + brl(o.var_dia, 2) + "%") + "</td>" +
+        "<td>" + rank(o.iv_calls_rank) + "</td><td>" + rank(o.iv_calls_percentil) + "</td><td>" + num(o.iv_calls, 1, "%") + "</td>" +
+        "<td>" + (o.dif_cp === null ? '<span class="na">—</span>' : (o.dif_cp > 0 ? "+" : "") + brl(o.dif_cp, 1)) + "</td>" +
+        "<td>" + rank(o.iv_puts_rank) + "</td><td>" + rank(o.iv_puts_percentil) + "</td><td>" + num(o.iv_puts, 1, "%") + "</td>" +
+        "<td>" + rank(o.hv_ewma_rank) + "</td><td>" + rank(o.hv_ewma_percentil) + "</td><td>" + num(o.hv_ewma, 1, "%") + "</td>" +
+        "<td>" + grande(o.volume) + "</td><td>" + inteiro(o.negocios) + "</td><td>" + grande(o.volume_med21) + "</td></tr>";
+    }).join("") || '<tr><td colspan="17" class="carregando">Nenhum ativo passa nesses filtros.</td></tr>';
   }
   function mostrarLista(empurrar) {
     ATUAL = null;
@@ -336,7 +365,7 @@
     var t = ATUAL, a = BASE.ativos[t];
     var link = a.tipo === "acao" ? '<a href="acoes.html?t=' + t + '">Ficha da ação &rarr;</a>'
              : a.tipo === "fii" ? '<a href="fiis.html?t=' + t + '">Ficha do FII &rarr;</a>' : "";
-    var ivhv = a.iv && a.hv21 ? a.iv / a.hv21 : null;
+
     $("vista-ativo").innerHTML =
       '<div class="ficha"><div class="linha1"><span class="papel">' + t + '</span><span class="empresa">' +
         esc(a.nome || "") + '</span><div class="cotacao"><span class="v">R$ ' + brl(a.preco) +
@@ -348,7 +377,12 @@
                a.iv_min !== null ? "faixa de 12 meses: " + brl(a.iv_min, 1) + "% a " + brl(a.iv_max, 1) + "%" : "menos de 120 pregões com IV") +
         cartao("IV percentil", a.iv_percentil === null ? '<span class="na">—</span>' : brl(a.iv_percentil, 0),
                "% dos pregões do ano com IV abaixo da de hoje") +
-        cartao("Vol. histórica 21d", num(a.hv21, 1, "%"), ivhv ? "IV ÷ histórica: " + brl(ivhv, 2) + "×" : "do fechamento do ativo") +
+        cartao("IV calls / puts", num(a.iv_calls, 1, "%") + " / " + num(a.iv_puts, 1, "%"),
+               "rank " + (a.iv_calls_rank === null || a.iv_calls_rank === undefined ? "—" : brl(a.iv_calls_rank, 0)) + " / " +
+               (a.iv_puts_rank === null || a.iv_puts_rank === undefined ? "—" : brl(a.iv_puts_rank, 0))) +
+        cartao("Vol. histórica EWMA", num(a.hv_ewma, 1, "%"),
+               (a.hv_ewma_rank !== null && a.hv_ewma_rank !== undefined ? "HV rank " + brl(a.hv_ewma_rank, 0) + " · " : "") +
+               "21d simples: " + (a.hv21 ? brl(a.hv21, 1) + "%" : "—")) +
         cartao("Volume (dia)", grande(a.volume), "média de 21 pregões: " + grande(a.volume_med21).replace(/<[^>]+>/g, "")) +
         cartao("Negócios (dia)", inteiro(a.negocios), (a.volume ? brl(a.volume_calls / a.volume * 100, 0) + "% do volume em calls" : "")) +
       "</div>" +
@@ -368,11 +402,12 @@
     var serie = [];
     (g.historico_iv || []).forEach(function (v, i) { if (v !== null) serie.push([GRADE.datas[i], v]); });
     var a = BASE.ativos[t];
+    var hvRef = a.hv_ewma || a.hv21, hvNome = a.hv_ewma ? "hist. EWMA" : "hist. 21d";
     $("g-iv-o").textContent = serie.length
-      ? serie.length + " pregões com IV · tracejado: vol. histórica de 21 dias hoje (" + brl(a.hv21, 1) + "%)"
+      ? serie.length + " pregões com IV" + (hvRef ? " · tracejado: vol. histórica " + (a.hv_ewma ? "EWMA" : "de 21 dias") +
+        " hoje (" + brl(hvRef, 1) + "%)" : "")
       : "Sem IV suficiente para o gráfico.";
-    if (!a.hv21) $("g-iv-o").textContent = serie.length ? serie.length + " pregões com IV" : "Sem IV suficiente para o gráfico.";
-    desenhar($("g-iv"), serie, "#10233B", { casas: 1, suf: "%", ref: a.hv21, refNome: "hist. 21d" });
+    desenhar($("g-iv"), serie, "#10233B", { casas: 1, suf: "%", ref: hvRef, refNome: hvNome });
 
     // vencimentos: total de negocios por vencimento, para escolher o padrao
     var porVenc = {};
@@ -415,18 +450,21 @@
     var corpo = "", marcou = false;
     linhas.forEach(function (s) {
       if (!marcou && s[2] >= S) {
-        corpo += '<tr class="objeto"><td colspan="13">' + t + " a R$ " + brl(S) + "</td></tr>";
+        corpo += '<tr class="objeto"><td colspan="17">' + t + " a R$ " + brl(S) + "</td></tr>";
         marcou = true;
       }
       var call = s[1] === "C", itm = call ? s[2] < S : s[2] > S;
       corpo += '<tr' + (itm ? ' class="itm"' : "") + '><td class="esq">' + esc(s[0]) + '</td><td class="esq"><span class="tag ' +
         (call ? "c" : "p") + '">' + (call ? "CALL" : "PUT") + "</span></td><td>" + brl(s[2]) + '</td><td class="esq">' +
         (Math.abs(s[2] / S - 1) <= 0.01 ? "ATM" : itm ? "ITM" : "OTM") + "</td><td>" + brl(s[5]) + "</td><td>" +
-        brl(s[8], 2) + "%</td><td>" + inteiro(s[6]) + "</td><td>" + grande(s[7]) + "</td><td>" + num(s[9], 1, "%") +
-        "</td><td>" + num(s[10], 2) + "</td><td>" + num(s[11], 3) + "</td><td>" + num(s[12], 3) + "</td><td>" +
-        num(s[13], 3) + "</td></tr>";
+        // VE so quando ha valor intrinseco: fora do dinheiro o premio inteiro e extrinseco
+        (itm && s[14] !== undefined ? num(s[14], 2) : '<span class="na"></span>') + "</td><td>" +
+        num(s[15], 2, "%") + "</td><td>" + brl(s[8], 2) + "%</td><td>" + inteiro(s[6]) + "</td><td>" + grande(s[7]) +
+        "</td><td>" + num(s[9], 1, "%") + "</td><td>" + num(s[10], 3) + "</td><td>" + num(s[11], 4) + "</td><td>" +
+        num(s[12], 4) + "</td><td>" + num(s[16], 2, "%") + "</td><td>" +
+        num(s[13] === null || s[13] === undefined ? null : s[13] * 100, 2) + "</td><td>" + num(s[17], 1, "%") + "</td></tr>";
     });
-    if (!marcou && linhas.length) corpo += '<tr class="objeto"><td colspan="13">' + t + " a R$ " + brl(S) + "</td></tr>";
+    if (!marcou && linhas.length) corpo += '<tr class="objeto"><td colspan="17">' + t + " a R$ " + brl(S) + "</td></tr>";
 
     $("grade").innerHTML =
       '<p class="sub">Clique num vencimento para ver as séries dele.</p>' + termo +
@@ -438,10 +476,15 @@
           return '<button data-faixa="' + l[0] + '" aria-pressed="' + (FAIXA === l[0]) + '">' + l[1] + "</button>";
         }).join("") + "</div></div>" +
       '<div class="lista"><table class="tab-grade"><thead><tr><th class="esq">Código</th><th class="esq">Tipo</th>' +
-        '<th>Strike</th><th class="esq"></th><th>Último</th><th title="prêmio ÷ preço do ativo">% do prêmio</th>' +
+        '<th>Strike</th><th class="esq"></th><th>Último</th>' +
+        '<th title="valor extrínseco: prêmio menos o valor intrínseco, em R$ (só nas séries dentro do dinheiro)">VE</th>' +
+        '<th title="prêmio ÷ strike">Prêmio % do strike</th><th title="prêmio ÷ última cotação do ativo">Prêmio % da cotação</th>' +
         "<th>Negócios</th><th>Volume</th><th>IV</th><th>Delta</th><th>Gama</th>" +
-        '<th title="R$ por dia útil">Theta</th><th title="R$ por 1 ponto de vol">Vega</th></tr></thead><tbody>' +
-        (corpo || '<tr><td colspan="13" class="carregando">Nenhuma série neste filtro.</td></tr>') + "</tbody></table></div>" +
+        '<th title="R$ por dia útil">Theta (R$)</th><th title="theta ÷ prêmio, por dia útil">Theta (%)</th>' +
+        '<th title="centavos por 1 ponto de vol">Vega</th>' +
+        '<th title="probabilidade de vencer dentro do dinheiro pelo Black-Scholes (neutra a risco: usa o juro, não o retorno esperado)">Prob. ITM</th>' +
+        "</tr></thead><tbody>" +
+        (corpo || '<tr><td colspan="17" class="carregando">Nenhuma série neste filtro.</td></tr>') + "</tbody></table></div>" +
       '<p class="lista-conta">Só as séries com negócio no pregão' +
         (fora ? " · " + fora + " com strike a mais de 15% do preço fora (botão “Todos os strikes”)" : "") +
         ". Fundo bege: dentro do dinheiro. Sem IV quando o último negócio ficou abaixo do valor intrínseco " +
