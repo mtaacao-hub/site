@@ -114,7 +114,7 @@
     color:var(--ink-2);text-decoration:underline;cursor:pointer}
 
   .controles{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-top:4px}
-  .tab-grade{min-width:1180px}
+  .tab-grade{min-width:1500px}
   .tab-grade td:first-child{font-weight:700}
   .tab-grade tr.itm td{background:#FBF8F1}
   .tab-grade tr.objeto td{background:var(--ink);color:#fff;font-weight:700;font-size:.74rem;
@@ -450,7 +450,7 @@
     var corpo = "", marcou = false;
     linhas.forEach(function (s) {
       if (!marcou && s[2] >= S) {
-        corpo += '<tr class="objeto"><td colspan="17">' + t + " a R$ " + brl(S) + "</td></tr>";
+        corpo += '<tr class="objeto"><td colspan="22">' + t + " a R$ " + brl(S) + "</td></tr>";
         marcou = true;
       }
       var call = s[1] === "C", itm = call ? s[2] < S : s[2] > S;
@@ -462,9 +462,11 @@
         num(s[15], 2, "%") + "</td><td>" + brl(s[8], 2) + "%</td><td>" + inteiro(s[6]) + "</td><td>" + grande(s[7]) +
         "</td><td>" + num(s[9], 1, "%") + "</td><td>" + num(s[10], 3) + "</td><td>" + num(s[11], 4) + "</td><td>" +
         num(s[12], 4) + "</td><td>" + num(s[16], 2, "%") + "</td><td>" +
-        num(s[13] === null || s[13] === undefined ? null : s[13] * 100, 2) + "</td><td>" + num(s[17], 1, "%") + "</td></tr>";
+        num(s[13] === null || s[13] === undefined ? null : s[13] * 100, 2) + "</td><td>" + num(s[17], 1, "%") + "</td>" +
+        "<td>" + inteiro(s[21]) + "</td><td>" + inteiro(s[18]) + "</td><td>" + inteiro(s[19]) + "</td><td>" +
+        inteiro(s[20]) + "</td><td>" + num(s[22], 2) + "</td></tr>";
     });
-    if (!marcou && linhas.length) corpo += '<tr class="objeto"><td colspan="17">' + t + " a R$ " + brl(S) + "</td></tr>";
+    if (!marcou && linhas.length) corpo += '<tr class="objeto"><td colspan="22">' + t + " a R$ " + brl(S) + "</td></tr>";
 
     $("grade").innerHTML =
       '<p class="sub">Clique num vencimento para ver as séries dele.</p>' + termo +
@@ -483,9 +485,16 @@
         '<th title="R$ por dia útil">Theta (R$)</th><th title="theta ÷ prêmio, por dia útil">Theta (%)</th>' +
         '<th title="centavos por 1 ponto de vol">Vega</th>' +
         '<th title="probabilidade de vencer dentro do dinheiro pelo Black-Scholes (neutra a risco: usa o juro, não o retorno esperado)">Prob. ITM</th>' +
+        '<th title="posição em aberto total, em opções">Em aberto</th>' +
+        '<th title="posição lançada coberta (com o ativo depositado)">Coberto</th>' +
+        '<th title="posição travada (lançador também titular de outra série)">Travado</th>' +
+        '<th title="posição lançada descoberta">Descoberto</th>' +
+        '<th title="índice de qualidade: número de titulares ÷ número de lançadores. Acima de 1: muitos compradores pequenos para poucos vendedores grandes">IQ</th>' +
         "</tr></thead><tbody>" +
-        (corpo || '<tr><td colspan="17" class="carregando">Nenhuma série neste filtro.</td></tr>') + "</tbody></table></div>" +
+        (corpo || '<tr><td colspan="22" class="carregando">Nenhuma série neste filtro.</td></tr>') + "</tbody></table></div>" +
       '<p class="lista-conta">Só as séries com negócio no pregão' +
+        (GRADE.posicoes_data ? " · posição em aberto do fim do pregão de " + dataBR(GRADE.posicoes_data) +
+          " (a B3 publica na madrugada seguinte)" : "") +
         (fora ? " · " + fora + " com strike a mais de 15% do preço fora (botão “Todos os strikes”)" : "") +
         ". Fundo bege: dentro do dinheiro. Sem IV quando o último negócio ficou abaixo do valor intrínseco " +
         "(negócio velho ou fora de preço).</p>";
