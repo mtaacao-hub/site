@@ -115,6 +115,11 @@
 
   .controles{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-top:4px}
   .tab-grade{min-width:1500px}
+  .tab-grade tr.venc td{background:#F3EEE2;cursor:pointer;text-align:left;font-size:.82rem;padding-top:9px;padding-bottom:9px;
+    border-top:2px solid #E2D8C0;position:sticky;left:0}
+  .tab-grade tr.venc:hover td{background:#EFE6D2}
+  .tab-grade tr.venc .seta{display:inline-block;width:18px;color:#8A6D12}
+  .tab-grade tr.venc .vinfo{color:var(--ink-2,#55637A);margin-left:12px;font-weight:400}
   .tab-grade td:first-child{font-weight:700}
   .tab-grade tr.itm td{background:#FBF8F1}
   .tab-grade tr.objeto td{background:var(--ink);color:#fff;font-weight:700;font-size:.74rem;
@@ -172,7 +177,7 @@
 (function () {
   "use strict";
   var BASE = null, GRADE = null, pedidoGrade = null, LISTA = [], FILTROS = null;
-  var TIPO = "todos", ATUAL = null, VENC = null, LADO = "ambas", FAIXA = "perto", TODOS_VENC = false;
+  var TIPO = "todos", ATUAL = null, ABERTOS = null, LADO = "ambas", FAIXA = "perto", TODOS_VENC = false;
   var ordem = { col: "volume_med21", asc: false };
   var $ = function (id) { return document.getElementById(id); };
   var TIPOS = [["todos", "Todos"], ["acao", "Ações"], ["etf", "ETFs"], ["bdr", "BDRs"]];
@@ -338,7 +343,7 @@
   function urlAtivo() {
     var q = new URLSearchParams();
     q.set("t", ATUAL);
-    if (VENC) q.set("v", VENC);
+    if (ABERTOS && ABERTOS.length) q.set("v", ABERTOS.join(","));
     if (LADO !== "ambas") q.set("lado", LADO);
     if (FAIXA !== "perto") q.set("faixa", FAIXA);
     return location.pathname + "?" + q.toString();
@@ -348,10 +353,11 @@
     if (!BASE.ativos[t]) return false;
     var mudou = ATUAL !== t;
     ATUAL = t;
-    if (mudou) { VENC = null; LADO = "ambas"; FAIXA = "perto"; TODOS_VENC = false; }
+    if (mudou) { ABERTOS = null; LADO = "ambas"; FAIXA = "perto"; TODOS_VENC = false; }
     var q = new URLSearchParams(location.search);
     if (!empurrar && q.get("t") === t) {
-      VENC = q.get("v") || VENC; LADO = q.get("lado") || LADO; FAIXA = q.get("faixa") || FAIXA;
+      if (q.get("v")) ABERTOS = q.get("v").split(",").filter(Boolean);
+      LADO = q.get("lado") || LADO; FAIXA = q.get("faixa") || FAIXA;
     }
     $("vista-lista").hidden = true; $("vista-ativo").hidden = false; $("voltar").hidden = false;
     document.title = t + " · Opções — Muita Ação";
@@ -416,10 +422,15 @@
       v.neg += s[6]; v.n++;
     });
     var vencs = Object.keys(porVenc).sort().map(function (k) { return porVenc[k]; });
-    if (!VENC || !porVenc[VENC]) {
-      // o mais negociado com pelo menos 3 pregoes ate vencer (o do dia e o de amanha distorcem)
+    // VARIOS VENCIMENTOS ABERTOS (pedido do Ricardo, 30/11/2026): a tabela e
+    // agrupada por vencimento, cada um com a sua linha de cabecalho que abre e
+    // fecha. Padrao: o mais negociado com pelo menos 3 pregoes ate vencer
+    // null = ninguem escolheu ainda (abre o padrao); [] = o usuario fechou todos
+    var pedido = ABERTOS;
+    ABERTOS = (pedido || []).filter(function (v) { return porVenc[v]; });
+    if (pedido === null || (pedido.length && !ABERTOS.length)) {
       var cand = vencs.filter(function (v) { return v.du >= 3; });
-      VENC = (cand.length ? cand : vencs).reduce(function (m, v) { return v.neg > m.neg ? v : m; }).venc;
+      ABERTOS = [(cand.length ? cand : vencs).reduce(function (m, v) { return v.neg > m.neg ? v : m; }).venc];
     }
     var atm = {};
     (g.atm || []).forEach(function (x) { atm[x[0]] = x; });
@@ -427,34 +438,14 @@
     // vencimento pouco negociado (semanal com 1 ou 2 negocios) fica escondido
     // ate pedir: na PETR4 sao ~30 vencimentos
     var maxNeg = Math.max.apply(null, vencs.map(function (v) { return v.neg; }));
-    var mostrar = vencs.filter(function (v) { return TODOS_VENC || v.venc === VENC || v.neg >= Math.max(5, maxNeg * 0.02); });
-    var escondidos = vencs.length - mostrar.length;
-    var termo = '<div class="lista" style="margin-top:0"><table class="tab-termo"><thead><tr><th class="esq">Vencimento</th>' +
-      '<th>Pregões</th><th>IV no dinheiro</th><th>Séries</th><th>Negócios</th></tr></thead><tbody>' +
-      mostrar.map(function (v) {
-        var x = atm[v.venc];
-        return '<tr data-v="' + v.venc + '"' + (v.venc === VENC ? ' class="marca"' : "") + '><td class="esq"><b></b>' +
-          dataBR(v.venc) + "</td><td>" + v.du + "</td><td>" + (x ? brl(x[2], 1) + "%" : '<span class="na">—</span>') +
-          "</td><td>" + v.n + "</td><td>" + inteiro(v.neg) + "</td></tr>";
-      }).join("") + "</tbody></table></div>" +
-      (escondidos ? '<button class="mais" id="todos-venc">Mostrar mais ' + escondidos + " vencimentos com poucos negócios</button>"
-                  : TODOS_VENC ? '<button class="mais" id="todos-venc">Esconder os pouco negociados</button>' : "");
-
-    var S = g.preco;
-    var noVenc = g.series.filter(function (s) { return s[3] === VENC; });
-    var linhas = noVenc.filter(function (s) {
-      return (LADO === "ambas" || s[1] === LADO) && (FAIXA === "todas" || Math.abs(s[2] / S - 1) <= 0.15);
+    var mostrar = vencs.filter(function (v) {
+      return TODOS_VENC || ABERTOS.indexOf(v.venc) >= 0 || v.neg >= Math.max(5, maxNeg * 0.02);
     });
-    var fora = noVenc.filter(function (s) { return (LADO === "ambas" || s[1] === LADO); }).length - linhas.length;
-    linhas.sort(function (x, y) { return x[2] - y[2] || (x[1] < y[1] ? -1 : 1); });
-    var corpo = "", marcou = false;
-    linhas.forEach(function (s) {
-      if (!marcou && s[2] >= S) {
-        corpo += '<tr class="objeto"><td colspan="22">' + t + " a R$ " + brl(S) + "</td></tr>";
-        marcou = true;
-      }
+    var escondidos = vencs.length - mostrar.length;
+    var S = g.preco, NCOL = 22, fora = 0;
+    function linhaSerie(s) {
       var call = s[1] === "C", itm = call ? s[2] < S : s[2] > S;
-      corpo += '<tr' + (itm ? ' class="itm"' : "") + '><td class="esq">' + esc(s[0]) + '</td><td class="esq"><span class="tag ' +
+      return '<tr' + (itm ? ' class="itm"' : "") + '><td class="esq">' + esc(s[0]) + '</td><td class="esq"><span class="tag ' +
         (call ? "c" : "p") + '">' + (call ? "CALL" : "PUT") + "</span></td><td>" + brl(s[2]) + '</td><td class="esq">' +
         (Math.abs(s[2] / S - 1) <= 0.01 ? "ATM" : itm ? "ITM" : "OTM") + "</td><td>" + brl(s[5]) + "</td><td>" +
         // VE so quando ha valor intrinseco: fora do dinheiro o premio inteiro e extrinseco
@@ -465,18 +456,37 @@
         num(s[13] === null || s[13] === undefined ? null : s[13] * 100, 2) + "</td><td>" + num(s[17], 1, "%") + "</td>" +
         "<td>" + inteiro(s[21]) + "</td><td>" + inteiro(s[18]) + "</td><td>" + inteiro(s[19]) + "</td><td>" +
         inteiro(s[20]) + "</td><td>" + num(s[22], 2) + "</td></tr>";
+    }
+    var corpo = "";
+    mostrar.forEach(function (v) {
+      var aberto = ABERTOS.indexOf(v.venc) >= 0, x = atm[v.venc];
+      corpo += '<tr class="venc' + (aberto ? " aberto" : "") + '" data-v="' + v.venc + '"><td colspan="' + NCOL + '">' +
+        '<span class="seta">' + (aberto ? "▾" : "▸") + "</span><b>" + dataBR(v.venc) + "</b>" +
+        '<span class="vinfo">' + v.du + " pregões · IV no dinheiro " + (x ? brl(x[2], 1) + "%" : "—") +
+        " · " + v.n + " séries · " + inteiro(v.neg) + " negócios</span></td></tr>";
+      if (!aberto) return;
+      var doVenc = g.series.filter(function (s) { return s[3] === v.venc && (LADO === "ambas" || s[1] === LADO); });
+      var linhas = doVenc.filter(function (s) { return FAIXA === "todas" || Math.abs(s[2] / S - 1) <= 0.15; });
+      fora += doVenc.length - linhas.length;
+      linhas.sort(function (a, b) { return a[2] - b[2] || (a[1] < b[1] ? -1 : 1); });
+      var marcou = false;
+      linhas.forEach(function (s) {
+        if (!marcou && s[2] >= S) { corpo += '<tr class="objeto"><td colspan="' + NCOL + '">' + t + " a R$ " + brl(S) + "</td></tr>"; marcou = true; }
+        corpo += linhaSerie(s);
+      });
+      if (!marcou && linhas.length) corpo += '<tr class="objeto"><td colspan="' + NCOL + '">' + t + " a R$ " + brl(S) + "</td></tr>";
+      if (!linhas.length) corpo += '<tr><td colspan="' + NCOL + '" class="carregando">Nenhuma série neste filtro.</td></tr>';
     });
-    if (!marcou && linhas.length) corpo += '<tr class="objeto"><td colspan="22">' + t + " a R$ " + brl(S) + "</td></tr>";
 
     $("grade").innerHTML =
-      '<p class="sub">Clique num vencimento para ver as séries dele.</p>' + termo +
-      '<h2 class="sec">Vencimento de ' + dataBR(VENC) + " · " + porVenc[VENC].du + " pregões</h2>" +
       '<div class="controles"><div class="chips" id="ch-lado">' + [["ambas", "Calls e puts"], ["C", "Calls"], ["P", "Puts"]].map(function (l) {
           return '<button data-lado="' + l[0] + '" aria-pressed="' + (LADO === l[0]) + '">' + l[1] + "</button>";
         }).join("") + '</div><div class="chips" id="ch-faixa">' +
         [["perto", "Strike a até 15% do preço"], ["todas", "Todos os strikes"]].map(function (l) {
           return '<button data-faixa="' + l[0] + '" aria-pressed="' + (FAIXA === l[0]) + '">' + l[1] + "</button>";
-        }).join("") + "</div></div>" +
+        }).join("") + '</div><div class="chips" id="ch-venc"><button data-acao="abrir">Abrir todos</button>' +
+        '<button data-acao="fechar">Fechar todos</button></div></div>' +
+      '<p class="sub">Clique num vencimento para abrir ou fechar as séries dele; dá para deixar vários abertos.</p>' +
       '<div class="lista"><table class="tab-grade"><thead><tr><th class="esq">Código</th><th class="esq">Tipo</th>' +
         '<th>Strike</th><th class="esq"></th><th>Último</th>' +
         '<th title="valor extrínseco: prêmio menos o valor intrínseco, em R$ (só nas séries dentro do dinheiro)">VE</th>' +
@@ -490,8 +500,9 @@
         '<th title="posição travada (lançador também titular de outra série)">Travado</th>' +
         '<th title="posição lançada descoberta">Descoberto</th>' +
         '<th title="índice de qualidade: número de titulares ÷ número de lançadores. Acima de 1: muitos compradores pequenos para poucos vendedores grandes">IQ</th>' +
-        "</tr></thead><tbody>" +
-        (corpo || '<tr><td colspan="22" class="carregando">Nenhuma série neste filtro.</td></tr>') + "</tbody></table></div>" +
+        "</tr></thead><tbody>" + corpo + "</tbody></table></div>" +
+      (escondidos ? '<button class="mais" id="todos-venc">Mostrar mais ' + escondidos + " vencimentos com poucos negócios</button>"
+                  : TODOS_VENC ? '<button class="mais" id="todos-venc">Esconder os pouco negociados</button>' : "") +
       '<p class="lista-conta">Só as séries com negócio no pregão' +
         (GRADE.posicoes_data ? " · posição em aberto do fim do pregão de " + dataBR(GRADE.posicoes_data) +
           " (a B3 publica na madrugada seguinte)" : "") +
@@ -619,8 +630,20 @@
     }
     var tp = ev.target.closest("#tipos button");
     if (tp) { TIPO = tp.dataset.tipo; chipsTipo(); render(); try { history.replaceState({}, "", urlLista()); } catch (e) {} return; }
-    var bv = ev.target.closest(".tab-termo tbody tr[data-v]");
-    if (bv) { VENC = bv.dataset.v; desenharGrade(); try { history.replaceState({ t: ATUAL }, "", urlAtivo()); } catch (e) {} return; }
+    var bv = ev.target.closest(".tab-grade tr.venc[data-v]");
+    if (bv) {
+      var k = ABERTOS.indexOf(bv.dataset.v);
+      if (k >= 0) ABERTOS.splice(k, 1); else ABERTOS.push(bv.dataset.v);
+      ABERTOS.sort();
+      desenharGrade(); try { history.replaceState({ t: ATUAL }, "", urlAtivo()); } catch (e) {} return;
+    }
+    var bvt = ev.target.closest("#ch-venc button");
+    if (bvt) {
+      ABERTOS = bvt.dataset.acao === "abrir"
+        ? Array.prototype.map.call(document.querySelectorAll(".tab-grade tr.venc[data-v]"), function (r) { return r.dataset.v; })
+        : [];
+      desenharGrade(); try { history.replaceState({ t: ATUAL }, "", urlAtivo()); } catch (e) {} return;
+    }
     if (ev.target.closest("#todos-venc")) { TODOS_VENC = !TODOS_VENC; desenharGrade(); return; }
     var bf = ev.target.closest("#ch-faixa button");
     if (bf) { FAIXA = bf.dataset.faixa; desenharGrade(); try { history.replaceState({ t: ATUAL }, "", urlAtivo()); } catch (e) {} return; }
