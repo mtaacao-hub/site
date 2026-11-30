@@ -178,7 +178,19 @@
       <div class="field">
         <label for="crescimento">Crescimento esperado dos lucros (% a.a.)</label>
         <input type="number" id="crescimento" value="8" min="0" step="0.5" inputmode="decimal">
-        <span class="tip">Usado só no método de Lynch. Uma referência é o crescimento médio do lucro nos últimos 3-5 anos — com pé no chão.</span>
+        <span class="tip">Usado no Lynch e no fluxo descontado. Uma referência é o crescimento do lucro nos últimos 5 anos — com pé no chão. Ao puxar um ticker, entra limitado a 0–25%, como na ficha da ação.</span>
+      </div>
+
+      <div class="field row2">
+        <div>
+          <label for="pl-hist">P/L histórico — mediana (×)</label>
+          <input type="number" id="pl-hist" value="" step="0.1" inputmode="decimal">
+        </div>
+        <div>
+          <label for="pvp-hist">P/VP histórico — mediana (×)</label>
+          <input type="number" id="pvp-hist" value="" step="0.1" inputmode="decimal">
+        </div>
+        <span class="tip">O múltiplo de costume da própria empresa (mediana de até 10 exercícios). O preço é o LPA ou o VPA de hoje vezes ele.</span>
       </div>
     </div>
 
@@ -230,6 +242,26 @@
           <div class="formula" id="dcf-formula"></div>
         </div>
 
+        <div class="card">
+          <div class="method">P/L histórico</div>
+          <div class="method-sub">LPA × P/L de costume</div>
+          <div class="price" id="plh-price">—</div>
+          <div class="price-label">preço justo</div>
+          <div class="margin">Margem: <span class="val" id="plh-margin">—</span></div>
+          <div class="extra" id="plh-extra"></div>
+          <div class="formula" id="plh-formula"></div>
+        </div>
+
+        <div class="card">
+          <div class="method">P/VP histórico</div>
+          <div class="method-sub">VPA × P/VP de costume</div>
+          <div class="price" id="pvph-price">—</div>
+          <div class="price-label">preço justo</div>
+          <div class="margin">Margem: <span class="val" id="pvph-margin">—</span></div>
+          <div class="extra" id="pvph-extra"></div>
+          <div class="formula" id="pvph-formula"></div>
+        </div>
+
         <div class="card destaque">
           <div class="method">Média dos métodos</div>
           <div class="method-sub">Consenso entre os que se aplicam</div>
@@ -266,7 +298,7 @@
       </div>
 
       <div class="disclaimer">
-        Esta é uma ferramenta educacional. Os três métodos são fórmulas públicas e consagradas de valuation, aplicadas sobre números que você pode digitar ou puxar da base pública da CVM e do pregão da B3. Os dados vêm das demonstrações entregues pelas próprias companhias; as premissas — crescimento, yield exigido, taxa de desconto — são suas, e mudam bastante o resultado. A calculadora não avalia a qualidade do negócio e não sabe nada sobre a sua situação. Ela não constitui recomendação de investimento, análise de valor mobiliário, nem promessa ou garantia de rentabilidade. Métodos diferentes chegam a números bem diferentes para a mesma empresa — isso é esperado, e é justamente o ponto.
+        Esta é uma ferramenta educacional. Os métodos são fórmulas públicas e consagradas de valuation, aplicadas sobre números que você pode digitar ou puxar da base pública da CVM e do pregão da B3. Os dados vêm das demonstrações entregues pelas próprias companhias; as premissas — crescimento, yield exigido, taxa de desconto — são suas, e mudam bastante o resultado. A calculadora não avalia a qualidade do negócio e não sabe nada sobre a sua situação. Ela não constitui recomendação de investimento, análise de valor mobiliário, nem promessa ou garantia de rentabilidade. Métodos diferentes chegam a números bem diferentes para a mesma empresa — isso é esperado, e é justamente o ponto.
       </div>
 
       <footer class="bottom">
@@ -331,26 +363,37 @@
       return;
     }
     var r = reg.resumo, m = reg.mercado, usados = [], faltando = [];
+    // MESMOS NUMEROS DA FICHA DA ACAO (acoes.html, precos()) e da carteira.
+    // Numa UNIT a cotacao e de um pacote de acoes e o resumo e por acao: os
+    // campos entram POR UNIT (x acoes_por_unit), e todo metodo da o preco da
+    // ficha -- antes TAEE11, KLBN11 e mais 8 saiam 60-85% abaixo.
+    var k = m.acoes_por_unit || 1;
 
-    function por(id, valor, rotulo) {
-      if (valor === undefined || valor === null) { faltando.push(rotulo); return; }
-      $(id).value = Number(valor).toFixed(2);
+    function por(id, valor, rotulo, mult) {
+      if (valor === undefined || valor === null) { faltando.push(rotulo); $(id).value = ""; return; }
+      // 4 casas, nao 2: o LPA 1,4941 da WEGE3 entrava como 1,49 e o Bazin, o
+      // Graham e o DCF saiam centavos diferentes dos da ficha
+      $(id).value = String(+(Number(valor) * (mult || 1)).toFixed(4));
       usados.push(rotulo);
     }
     por("cotacao", m.preco, "cotação");
-    // Bazin pede média de vários anos, não o último: usamos a janela de 60
-    // meses e só caímos nos 12 meses quando não há histórico suficiente.
-    por("dpa", r.dpa_60m !== undefined ? r.dpa_60m : r.dpa_ttm, "dividendos");
-    por("lpa", r.lpa_ttm_calc, "LPA");
-    por("vpa", r.vpa_atual, "VPA");
+    // Bazin pede média de vários anos: a janela de 60 meses e, sem ela, o
+    // provento declarado de 12 meses -- a mesma reserva da ficha
+    por("dpa", r.dpa_60m !== undefined ? r.dpa_60m : r.dpa_declarado, "dividendos", k);
+    por("lpa", r.lpa_ttm_calc, "LPA", k);
+    por("vpa", r.vpa_atual, "VPA", k);
     // fluxo de caixa livre por ação dos últimos 12 meses, somando caixa real
     // de quatro trimestres (acumulado atual + ano cheio − acumulado anterior)
-    por("fcl", r.fcl_acao, "fluxo de caixa livre");
+    por("fcl", r.fcl_acao, "fluxo de caixa livre", k);
     if (r.cagr_60m !== undefined && r.cagr_60m !== null) {
-      // crescimento passado é ponto de partida, não previsão — fica editável
-      $("crescimento").value = Math.max(0, Number(r.cagr_60m)).toFixed(1);
+      // crescimento passado é ponto de partida, não previsão — fica editável;
+      // entra limitado a 0-25%, como na ficha (PETR4 com 77,7% dava Lynch de 846)
+      $("crescimento").value = String(+Math.max(0, Math.min(25, Number(r.cagr_60m))).toFixed(4));
       usados.push("crescimento histórico");
     }
+    $("pl-hist").value = (r.pl_historico && r.pl_historico.mediana) ? r.pl_historico.mediana : "";
+    $("pvp-hist").value = (r.pvp_historico && r.pvp_historico.mediana) ? r.pvp_historico.mediana : "";
+    if (k !== 1) usados.push("valores por unit (" + k + " ações)");
 
     var txt = reg.nome + " — carregado: " + usados.join(", ") + ".";
     if (m.data) txt += " Cotação de " + fmtData(m.data) + ".";
@@ -360,7 +403,7 @@
     calc();
   }
   var inputs = ["ticker","cotacao","dpa","yield-min","lpa","vpa","crescimento",
-                "fcl","desconto","perpetuidade"].map($);
+                "fcl","desconto","perpetuidade","pl-hist","pvp-hist"].map($);
 
   function brl(v) {
     return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -505,10 +548,34 @@
     setPrice("dcf-price", dcf);
     setMargin("dcf-margin", dcf, cotacao);
 
+    // ---- P/L e P/VP historicos: o multiplo de costume da propria empresa ----
+    var plh = null, plHist = num("pl-hist");
+    if (lpa !== null && lpa > 0 && plHist !== null && plHist > 0) {
+      plh = lpa * plHist;
+      $("plh-formula").textContent = brl(lpa) + " × " + plHist.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+      $("plh-extra").textContent = "";
+    } else {
+      $("plh-formula").textContent = "";
+      $("plh-extra").textContent = "Precisa de LPA e P/L histórico maiores que zero.";
+    }
+    setPrice("plh-price", plh);
+    setMargin("plh-margin", plh, cotacao);
+    var pvph = null, pvpHist = num("pvp-hist");
+    if (vpa !== null && vpa > 0 && pvpHist !== null && pvpHist > 0) {
+      pvph = vpa * pvpHist;
+      $("pvph-formula").textContent = brl(vpa) + " × " + pvpHist.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+      $("pvph-extra").textContent = "";
+    } else {
+      $("pvph-formula").textContent = "";
+      $("pvph-extra").textContent = "Precisa de VPA e P/VP histórico maiores que zero.";
+    }
+    setPrice("pvph-price", pvph);
+    setMargin("pvph-margin", pvph, cotacao);
+
     // ---- Media dos metodos que se aplicam ----
     // Entram so os que produziram numero. A dispersao vai junto de proposito:
     // quando os metodos discordam muito, a media esconde o que mais importa.
-    var valores = [bazin, graham, lynch, dcf].filter(function (v) {
+    var valores = [bazin, graham, lynch, dcf, plh, pvph].filter(function (v) {
       return v !== null && isFinite(v) && v > 0;
     });
     var media = null;
@@ -516,7 +583,7 @@
       media = valores.reduce(function (a, b) { return a + b; }, 0) / valores.length;
       var menor = Math.min.apply(null, valores), maior = Math.max.apply(null, valores);
       $("media-formula").textContent =
-        valores.length + " de 4 métodos · de " + brl(menor) + " a " + brl(maior);
+        valores.length + " de 6 métodos · de " + brl(menor) + " a " + brl(maior);
       var dispersao = media > 0 ? ((maior - menor) / media) * 100 : 0;
       $("media-extra").textContent = dispersao > 80
         ? "Os métodos discordam muito — olhe cada um antes da média."

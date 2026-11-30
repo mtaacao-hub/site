@@ -229,7 +229,7 @@
   <div class="lista">
     <table>
       <thead><tr id="cabeca"></tr></thead>
-      <tbody id="corpo"><tr><td colspan="14" class="carregando">…</td></tr></tbody>
+      <tbody id="corpo"><tr><td colspan="13" class="carregando">…</td></tr></tbody>
     </table>
   </div>
   </section>
@@ -498,9 +498,24 @@
   }
 
   // ---------- ficha da empresa ----------
+  // historico.json (~10 MB) so quando uma ficha abre: a lista nao usa, e
+  // baixava tudo antes de aparecer (revisao de 30/11/2026)
+  var HIST_PEDIDO = null;
+  function carregarHist() {
+    if (!HIST_PEDIDO) HIST_PEDIDO = fetch("historico.json")
+      .then(function (r) { return r.json(); }).catch(function () { return {}; })
+      .then(function (h) { HIST = h || {}; HIST_AJ = {}; return HIST; });
+    return HIST_PEDIDO;
+  }
   function abrir(ticker) {
     var item = LISTA.filter(function (x) { return x.ticker === ticker; })[0];
     if (!item) return;
+    if (!HIST_PEDIDO) {
+      // abre ja com o resto; o grafico entra quando o historico chegar
+      carregarHist().then(function () {
+        if (ATUAL && ATUAL.ticker === ticker && !$("conteudo").hidden) abrir(ticker);
+      });
+    }
     ATUAL = item;
     marcarUrl(ticker, "Raio-X da Ação");
     $("vista-lista").hidden = true; $("conteudo").hidden = false; $("voltar").hidden = false;
@@ -1383,11 +1398,12 @@
     ["ticker", "Ticker"], ["nome", "Empresa"], ["subsetor", "Subsetor"], ["preco", "Preço"],
     ["p_l", "P/L"], ["p_vp", "P/VP"], ["ev_ebit", "EV/EBIT"], ["dy", "DY"], ["roe", "ROE"],
     ["roic", "ROIC"], ["margem_liq", "Marg. líq."], ["div_pl", "Dív. líq./PL"],
-    ["volume", "Volume"], ["margem", "Teto médio"]
+    ["volume", "Volume"]
   ];
-  // os nomes dos metodos como a funcao precos() devolve, e a chave no `ord`
-  var METODOS = [["Bazin", "m_bazin"], ["Graham", "m_graham"], ["Lynch", "m_lynch"], ["DCF", "m_dcf"],
-                 ["P/L histórico", "m_plh"], ["P/VP histórico", "m_pvph"], ["Média", "margem"]];
+  // A coluna "Teto médio" e os filtros de distancia ate o preco de cada metodo
+  // SAIRAM da lista em 30/11/2026 (decisao do Ricardo): ordenar por eles dava
+  // uma lista de compra, e o preco por metodo vai ser so para assinantes. Os
+  // metodos seguem na ficha da acao, aba "Preço por método".
   function grupoFiltros() {
     return [
       { nome: "Valuation", campos: [
@@ -1405,11 +1421,7 @@
         { k: "liq_corr", nome: "Liquidez corrente", unid: "×" }] },
       { nome: "Tamanho e liquidez", campos: [
         { k: "valor_mercado", nome: "Valor de mercado", unid: "bi", mult: 1e9 },
-        { k: "volume", nome: "Volume no pregão", unid: "mi", mult: 1e6 }] },
-      { nome: "Preço por método · prévia para assinantes",
-        nota: "Distância da cotação até o preço de cada método, em %. Mínimo 0 = cotação abaixo do preço do método; " +
-              "20 = pelo menos 20% abaixo. Premissas da aba “Preço por método”.",
-        campos: METODOS.map(function (x) { return { k: x[1], nome: x[0], unid: "%" }; }) }
+        { k: "volume", nome: "Volume no pregão", unid: "mi", mult: 1e6 }] }
     ];
   }
   function criarFiltros() {
@@ -1474,7 +1486,7 @@
       ? itens.length + " de " + LISTA.length + " ações passam no filtro"
       : LISTA.length + " ações · clique no título de uma coluna para ordenar";
     $("corpo").innerHTML = itens.length ? itens.map(function (x) {
-      var marg = x.ord.margem, o = x.ord;
+      var o = x.ord;
       return '<tr data-t="' + x.ticker + '"><td><a class="lk" href="?t=' + encodeURIComponent(x.ticker) + '">' +
         esc(x.ticker) + "</a></td><td>" + esc(x.nome) + '</td><td title="' + esc(x.setor || "") + '">' +
         esc(x.subsetor || "—") + "</td>" +
@@ -1482,24 +1494,21 @@
         "<td>" + num(o.p_vp) + "</td><td>" + num(o.ev_ebit) + "</td><td>" + num(o.dy, 1, "%") + "</td>" +
         "<td>" + num(o.roe, 1, "%") + "</td><td>" + num(o.roic, 1, "%") + "</td>" +
         "<td>" + num(o.margem_liq, 1, "%") + "</td><td>" + num(o.div_pl) + "</td>" +
-        "<td>" + (o.volume ? brl(o.volume / 1e6, 1) + " mi" : '<span class="na">—</span>') + "</td>" +
-        '<td class="' + (marg === null ? "" : marg >= 0 ? "pos" : "neg") + '">' +
-          (marg === null ? '<span class="na">—</span>' : (marg >= 0 ? "+" : "") + brl(marg, 0) + "%") +
-        "</td></tr>";
-    }).join("") : '<tr><td colspan="14" class="carregando">Nenhuma ação passa nesses filtros.</td></tr>';
+        "<td>" + (o.volume ? brl(o.volume / 1e6, 1) + " mi" : '<span class="na">—</span>') + "</td></tr>";
+    }).join("") : '<tr><td colspan="13" class="carregando">Nenhuma ação passa nesses filtros.</td></tr>';
   }
 
   // ---------- carga ----------
   Promise.all([
     fetch("dados-cvm.json").then(function (r) { return r.json(); }),
-    fetch("historico.json").then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    Promise.resolve({}),
     fetch("series-indicadores.json").then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (res) {
-    BASE = res[0]; HIST = res[1] || {}; SERIES = res[2] || {};
+    BASE = res[0]; SERIES = res[2] || {};
     Object.keys(BASE.empresas).forEach(function (cnpj) {
       var e = BASE.empresas[cnpj], r = e.resumo || {};
       Object.keys(e.mercado || {}).forEach(function (t) {
-        var m = e.mercado[t], p = precos(r, m);
+        var m = e.mercado[t];
         var ord = {
           ticker: t, nome: e.nome, setor: e.setor_b3 || e.setor, subsetor: e.subsetor,
           preco: m.preco, p_l: m.p_l, p_vp: m.p_vp, psr: m.psr,
@@ -1514,11 +1523,6 @@
           // por acao ON-equivalente x contagem: numa unit o preco e de n acoes
           valor_mercado: (m.preco && r.acoes_atual) ? m.preco / (m.acoes_por_unit || 1) * r.acoes_atual : null
         };
-        // distancia da cotacao ate cada metodo (a "Media" e a coluna Teto medio)
-        METODOS.forEach(function (x) {
-          var v = p[x[0]];
-          ord[x[1]] = (v && isFinite(v) && v > 0 && m.preco) ? (v / m.preco - 1) * 100 : null;
-        });
         LISTA.push({
           ticker: t, cnpj: cnpj, nome: e.nome,
           setor: e.setor_b3 || e.setor, subsetor: e.subsetor,
@@ -1538,15 +1542,11 @@
       'use a <a href="calculadora-preco-teto.html">calculadora</a>. ' +
       "<br><br><b>Duas convenções de EBIT.</b> O <b>contábil</b> é a conta 3.05 da CVM, que inclui " +
       "impairment, outras despesas operacionais e equivalência patrimonial; o <b>recorrente</b> é o " +
-      "resultado bruto menos despesas com vendas e administrativas. Reproduzimos os dois ao " +
-      "centésimo, e cada site do mercado escolheu um: Status Invest e Investidor10 usam o contábil, " +
-      "o Fundamentus usa o recorrente. Aqui o <b>contábil</b> é o padrão — além de ser a convenção " +
-      "de dois dos três, é o que produz menos número inútil (26 EV/EBIT negativos contra 31, e 3 " +
-      "acima de 100× contra 7). O recorrente aparece ao lado, porque ele é mais estável de um ano " +
+      "resultado bruto menos despesas com vendas e administrativas. O mercado usa as duas. Aqui o " +
+      "<b>contábil</b> é o padrão; o recorrente aparece ao lado, porque é mais estável de um ano " +
       "para o outro e a distância entre os dois é o próprio aviso de que houve item não recorrente " +
       "grande: na Vale a margem EBIT é 30,4% recorrente contra 11,7% contábil, tudo provisão de " +
-      "Samarco. O <b>ROIC</b> é a exceção e segue no recorrente, porque ali o contábil não melhorou " +
-      "nada contra as referências.<br><br>" +
+      "Samarco. O <b>ROIC</b> usa o recorrente.<br><br>" +
       "<b>Histórico por indicador.</b> O botão ao lado de cada número abre o valor ano a ano. Cada " +
       "ano usa o balanço daquele exercício — já reapresentado quando a empresa republicou — e o " +
       "fechamento do último pregão do ano.<br><br>" +
