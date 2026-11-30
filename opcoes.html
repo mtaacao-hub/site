@@ -122,6 +122,8 @@
   .tab-grade tr.venc .vinfo{color:var(--ink-2,#55637A);margin-left:12px;font-weight:400}
   .tab-grade td:first-child{font-weight:700}
   .tab-grade tr.itm td{background:#FBF8F1}
+  .tab-grade tr.fino td{color:#8C96A6}
+  .tab-grade td .emp{font-style:italic;color:#8C96A6}
   .tab-grade tr.objeto td{background:var(--ink);color:#fff;font-weight:700;font-size:.74rem;
     text-align:center;padding:5px 10px;letter-spacing:.03em}
   .tag{display:inline-block;font-size:.62rem;font-weight:700;padding:1px 6px;border-radius:10px;
@@ -445,13 +447,25 @@
     var S = g.preco, NCOL = 22, fora = 0;
     function linhaSerie(s) {
       var call = s[1] === "C", itm = call ? s[2] < S : s[2] > S;
-      return '<tr' + (itm ? ' class="itm"' : "") + '><td class="esq">' + esc(s[0]) + '</td><td class="esq"><span class="tag ' +
+      // serie fina (1 negocio, ou premio ate 3 centavos): um centavo muda a IV
+      // em dezenas de pontos -- vai esmaecida, com o motivo no titulo
+      var fino = s[6] <= 1 || s[5] <= 0.03;
+      var cls = [itm ? "itm" : "", fino ? "fino" : ""].join(" ").trim();
+      // IV emprestada (revisao do trader, 30/11/2026): serie dentro do dinheiro
+      // ou sem IV propria leva a da serie do outro lado no mesmo strike, ou a no
+      // dinheiro do vencimento; as gregas sao calculadas com ela
+      var orig = s[23], ivTxt = num(s[9], 1, "%");
+      if (orig && s[9] !== null) ivTxt = '<span class="emp" title="' + (orig === "par"
+        ? "IV da " + (call ? "put" : "call") + " do mesmo strike (fora do dinheiro): o prêmio desta série é quase todo valor intrínseco"
+        : "IV no dinheiro do vencimento: o prêmio desta série é quase todo valor intrínseco") + '">' + ivTxt + "</span>";
+      return '<tr' + (cls ? ' class="' + cls + '"' : "") + (fino ? ' title="' + (s[6] <= 1 ? "um negócio só" : "prêmio de até R$ 0,03") +
+        ': IV e gregas pouco confiáveis"' : "") + '><td class="esq">' + esc(s[0]) + '</td><td class="esq"><span class="tag ' +
         (call ? "c" : "p") + '">' + (call ? "CALL" : "PUT") + "</span></td><td>" + brl(s[2]) + '</td><td class="esq">' +
         (Math.abs(s[2] / S - 1) <= 0.01 ? "ATM" : itm ? "ITM" : "OTM") + "</td><td>" + brl(s[5]) + "</td><td>" +
         // VE so quando ha valor intrinseco: fora do dinheiro o premio inteiro e extrinseco
         (itm && s[14] !== undefined ? num(s[14], 2) : '<span class="na"></span>') + "</td><td>" +
         num(s[15], 2, "%") + "</td><td>" + brl(s[8], 2) + "%</td><td>" + inteiro(s[6]) + "</td><td>" + grande(s[7]) +
-        "</td><td>" + num(s[9], 1, "%") + "</td><td>" + num(s[10], 3) + "</td><td>" + num(s[11], 4) + "</td><td>" +
+        "</td><td>" + ivTxt + "</td><td>" + num(s[10], 3) + "</td><td>" + num(s[11], 4) + "</td><td>" +
         num(s[12], 4) + "</td><td>" + num(s[16], 2, "%") + "</td><td>" +
         num(s[13] === null || s[13] === undefined ? null : s[13] * 100, 2) + "</td><td>" + num(s[17], 1, "%") + "</td>" +
         "<td>" + inteiro(s[21]) + "</td><td>" + inteiro(s[18]) + "</td><td>" + inteiro(s[19]) + "</td><td>" +
@@ -462,7 +476,7 @@
       var aberto = ABERTOS.indexOf(v.venc) >= 0, x = atm[v.venc];
       corpo += '<tr class="venc' + (aberto ? " aberto" : "") + '" data-v="' + v.venc + '"><td colspan="' + NCOL + '">' +
         '<span class="seta">' + (aberto ? "▾" : "▸") + "</span><b>" + dataBR(v.venc) + "</b>" +
-        '<span class="vinfo">' + v.du + " pregões · IV no dinheiro " + (x ? brl(x[2], 1) + "%" : "—") +
+        '<span class="vinfo">' + (v.du ? v.du + " pregões" : "vence hoje") + " · IV no dinheiro " + (x ? brl(x[2], 1) + "%" : "—") +
         " · " + v.n + " séries · " + inteiro(v.neg) + " negócios</span></td></tr>";
       if (!aberto) return;
       var doVenc = g.series.filter(function (s) { return s[3] === v.venc && (LADO === "ambas" || s[1] === LADO); });
@@ -489,17 +503,18 @@
       '<p class="sub">Clique num vencimento para abrir ou fechar as séries dele; dá para deixar vários abertos.</p>' +
       '<div class="lista"><table class="tab-grade"><thead><tr><th class="esq">Código</th><th class="esq">Tipo</th>' +
         '<th>Strike</th><th class="esq"></th><th>Último</th>' +
-        '<th title="valor extrínseco: prêmio menos o valor intrínseco, em R$ (só nas séries dentro do dinheiro)">VE</th>' +
+        '<th title="valor extrínseco: prêmio menos o valor intrínseco, em R$ (só nas séries dentro do dinheiro). Na put, que é europeia, o intrínseco usa o strike descontado pelo juro">VE</th>' +
         '<th title="prêmio ÷ strike">Prêmio % do strike</th><th title="prêmio ÷ última cotação do ativo">Prêmio % da cotação</th>' +
         "<th>Negócios</th><th>Volume</th><th>IV</th><th>Delta</th><th>Gama</th>" +
         '<th title="R$ por dia útil">Theta (R$)</th><th title="theta ÷ prêmio, por dia útil">Theta (%)</th>' +
         '<th title="centavos por 1 ponto de vol">Vega</th>' +
         '<th title="probabilidade de vencer dentro do dinheiro pelo Black-Scholes (neutra a risco: usa o juro, não o retorno esperado)">Prob. ITM</th>' +
-        '<th title="posição em aberto total, em opções">Em aberto</th>' +
+        '<th title="posição em aberto total, em opções, do fim do pregão de ' + dataBR(GRADE.posicoes_data || GRADE.data) + '">Em aberto' +
+          (GRADE.posicoes_data && GRADE.posicoes_data !== GRADE.data ? " (" + dataBR(GRADE.posicoes_data).slice(0, 5) + ")" : "") + "</th>" +
         '<th title="posição lançada coberta (com o ativo depositado)">Coberto</th>' +
         '<th title="posição travada (lançador também titular de outra série)">Travado</th>' +
         '<th title="posição lançada descoberta">Descoberto</th>' +
-        '<th title="índice de qualidade: número de titulares ÷ número de lançadores. Acima de 1: muitos compradores pequenos para poucos vendedores grandes">IQ</th>' +
+        '<th title="índice de qualidade: número de titulares ÷ número de lançadores na B3 (contas, não contratos)">IQ</th>' +
         "</tr></thead><tbody>" + corpo + "</tbody></table></div>" +
       (escondidos ? '<button class="mais" id="todos-venc">Mostrar mais ' + escondidos + " vencimentos com poucos negócios</button>"
                   : TODOS_VENC ? '<button class="mais" id="todos-venc">Esconder os pouco negociados</button>' : "") +
@@ -507,8 +522,8 @@
         (GRADE.posicoes_data ? " · posição em aberto do fim do pregão de " + dataBR(GRADE.posicoes_data) +
           " (a B3 publica na madrugada seguinte)" : "") +
         (fora ? " · " + fora + " com strike a mais de 15% do preço fora (botão “Todos os strikes”)" : "") +
-        ". Fundo bege: dentro do dinheiro. Sem IV quando o último negócio ficou abaixo do valor intrínseco " +
-        "(negócio velho ou fora de preço).</p>";
+        ". Fundo bege: dentro do dinheiro. Cinza: um negócio só ou prêmio de até R$ 0,03 (IV pouco confiável). " +
+        "IV em itálico: série dentro do dinheiro, com a IV do outro lado no mesmo strike ou a do vencimento.</p>";
   }
 
   // ---------- grafico de linha (o mesmo das fichas, com mira) ----------
@@ -691,9 +706,16 @@
       " pregões entre os dois vencimentos mais próximos, para o número não saltar na troca de vencimento.</p>" +
       "<p><b>IV rank</b> = onde a IV de hoje está entre a mínima (0) e a máxima (100) dos últimos " + b.janela +
       " pregões. <b>IV percentil</b> = % dos pregões do período com IV abaixo da de hoje. Dias isolados com IV muito fora da vizinhança " +
-      "(negócio velho no dinheiro) ficam fora da faixa. <b>Vol. histórica 21d</b>: desvio-padrão anualizado dos retornos diários do ativo.</p>" +
-      "<p><b>Gregas</b> por série: delta, gama, theta (R$ por dia útil, por opção) e vega (R$ por 1 ponto de vol). " +
-      "<b>% do prêmio</b> = prêmio ÷ preço do ativo.</p>" +
+      "(negócio velho no dinheiro) ficam fora da faixa. <b>Vol. histórica EWMA</b>: média exponencial dos retornos diários " +
+      "ao quadrado (λ = 0,94), anualizada; pesa mais os pregões recentes. A <b>de 21 dias</b> é o desvio-padrão simples do último mês. " +
+      "As duas usam todo pregão do ativo, com desdobramento e grupamento descontados.</p>" +
+      "<p><b>Preço do ativo no cálculo.</b> O fechamento do ativo e o último negócio de cada opção são de horários diferentes: " +
+      "num dia de alta forte as calls saem baratas e as puts caras só por isso. A IV e as gregas usam, em cada vencimento, o preço " +
+      "implícito pela paridade entre call e put do mesmo strike (call − put + strike descontado). " +
+      "Série dentro do dinheiro usa a IV do outro lado no mesmo strike (em itálico na tabela).</p>" +
+      "<p><b>Gregas</b> por série: delta, gama, theta (R$ por dia útil, por opção) e vega (em centavos por 1 ponto de vol). " +
+      "<b>% do prêmio</b> = prêmio ÷ preço do ativo. <b>Prob. ITM</b> é a probabilidade neutra a risco de vencer dentro do " +
+      "dinheiro: não é a chance de lucro de quem compra ou vende.</p>" +
       "<p>Ferramenta de consulta de dados de mercado; não é recomendação de compra ou venda de nenhum ativo ou opção.</p>";
     rota();
   }).catch(function () {
