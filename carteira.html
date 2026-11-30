@@ -102,6 +102,7 @@
   tfoot td{font-weight:800;border-top:1px solid var(--line-forte);border-bottom:0}
   .pos{color:var(--verde)} .neg{color:var(--vermelho)} .na{color:var(--ink-3)}
   .mini{font-size:.7rem;color:var(--ink-3);font-weight:600}
+  .mini.alerta{color:#8A6D12}
   a.ficha{color:inherit;text-decoration:none;border-bottom:1px dotted var(--ink-3)}
   a.ficha:hover{color:var(--gold-ink);border-bottom-color:var(--gold-ink)}
   button.x{background:none;border:0;color:var(--ink-3);cursor:pointer;font-size:1rem;
@@ -797,6 +798,14 @@
       p.setor = d ? (d.setor || "Sem setor") : "Sem setor";
       p.teto = d ? tetoMedio(d.resumo, d.mercado) : null;
       p.margem = (p.teto && p.preco) ? (p.teto / p.preco - 1) * 100 : null;
+      // o pipeline aceita ate 8 pregoes sem negocio: a cotacao (e a margem
+      // ate o teto) pode ser de dias atras. E os mesmos avisos da ficha:
+      // teto feito com numero provisorio ou com ROIC pouco confiavel
+      p.cotData = d && d.mercado.data && BASE && BASE.pregao && d.mercado.data < BASE.pregao ?
+                  d.mercado.data : null;
+      p.frageis = [];
+      if (d && d.resumo.provisorio) p.frageis.push("número provisório");
+      if (d && d.resumo.roic_incerto) p.frageis.push("ROIC pouco confiável");
       if (p.atual === null) semCotacao.push(p.ticker);
       totalAtual += p.atual || 0;
       totalCusto += p.custo;
@@ -825,7 +834,9 @@
     var linhas = abertas.map(function (p) {
       var peso = totalAtual ? (p.atual || 0) / totalAtual * 100 : 0;
       var nota = "";
-      if (p.titulo && !p.titulo.vivo)
+      if (p.classe === "A" && p.cotData)
+        nota = '<div class="mini">última cotação em ' + dmy(p.cotData) + " (sem negócio desde então)</div>";
+      else if (p.titulo && !p.titulo.vivo)
         nota = '<div class="mini">vencido em ' + dmy(p.titulo.vencimento) +
                " — lance o resgate como venda</div>";
       else if (p.classe === "RF" && p.rf)
@@ -856,7 +867,7 @@
         "<td>" + num(p.preco) + "</td>") +
         "<td>" + num(p.atual) + "</td>" +
         "<td>" + sinal(p.lucro) + "</td>" +
-        "<td>" + (p.custo ? sinal((p.lucro || 0) / p.custo * 100, 1, "%") : "—") + "</td>" +
+        "<td>" + (p.custo && p.lucro !== null && p.lucro !== undefined ? sinal(p.lucro / p.custo * 100, 1, "%") : "—") + "</td>" +
         "<td>" + brl(peso, 1) + "%</td></tr>";
     }).join("");
     var tabela = '<h2 class="sec">Posições</h2><div class="quadro"><table>' +
@@ -890,7 +901,11 @@
       "<thead><tr><th>Ticker</th><th>Cotação</th><th>Teto médio</th>" +
       "<th>Margem</th><th>Seu preço médio</th><th>Margem sobre o seu custo</th></tr></thead><tbody>" +
       (comTeto.length ? comTeto.map(function (p) {
-        return "<tr><td>" + linkFicha(p.ticker, "A", p.ticker) + "</td><td>" + num(p.preco) + "</td>" +
+        var av = p.frageis.slice();
+        if (p.cotData) av.push("cotação de " + dmy(p.cotData));
+        return "<tr><td>" + linkFicha(p.ticker, "A", p.ticker) +
+          (av.length ? '<div class="mini alerta">' + esc(av.join(" · ")) + "</div>" : "") +
+          "</td><td>" + num(p.preco) + "</td>" +
           "<td>" + num(p.teto) + "</td>" +
           "<td>" + sinal(p.margem, 1, "%") + "</td>" +
           "<td>" + num(p.pm) + "</td>" +
