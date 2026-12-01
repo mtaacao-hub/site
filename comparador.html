@@ -823,7 +823,7 @@
         if (B.dados[t]) return;
         var x = b.etfs[t];
         // o BDI 14 traz tambem Fiagro, FI-Infra e FIP-IE (`tipo` desde 01/12/2026)
-        B.dados[t] = { nome: x.nome, preco: x.preco, volume: x.volume, semFicha: true,
+        B.dados[t] = { nome: x.nome, preco: x.preco, volume: x.volume, semFicha: true, eventos: eventosDe(x, t),
                        rotulo: { etf: "ETF", fiagro: "Fiagro", "fi-infra": "FI-Infra", fip: "FIP-IE", outro: "Fundo" }[x.tipo] || "ETF" };
       });
       Object.keys(b.fiis || {}).forEach(function (t) {

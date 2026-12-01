@@ -1858,7 +1858,9 @@
       // o BDI 14 traz tambem Fiagro, FI-Infra e FIP-IE (`tipo` desde 01/12/2026)
       var rot = { etf: "ETF", fiagro: "Fiagro", "fi-infra": "FI-Infra", fip: "FIP-IE", outro: "Fundo" }[x.tipo] || "ETF";
       DADOS[t] = { mercado: { preco: x.preco, data: x.data, volume: x.volume },
-                   resumo: {}, nome: /^ETF /.test(x.nome) && rot === "ETF" ? x.nome : x.nome + " (" + rot + ")", setor: rot, etf: true };
+                   resumo: {}, nome: /^ETF /.test(x.nome) && rot === "ETF" ? x.nome : x.nome + " (" + rot + ")", setor: rot, etf: true,
+                   // desdobramento de ETF (CHIP11, SPXI11, BITI11), como no FII
+                   eventos: eventosDe(x, t) };
     });
     // FII: tambem so cotacao (a analise fica na fiis.html), setor "FII"
     Object.keys(b.fiis || {}).forEach(function (t) {
