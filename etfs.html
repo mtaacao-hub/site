@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>ETFs — Muita Ação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* tema claro da marca, igual ao da acoes.html e da fiis.html */
+  :root{
+    --ground:#FAF8F4; --card:#FFFFFF;
+    --ink:#10233B; --ink-2:#4F6179; --ink-3:#8795A6;
+    --gold:#C9A227; --gold-ink:#8A6D12;
+    --line:#E8E3D9; --line-forte:#D8D2C4;
+    --verde:#1C7F4D; --vermelho:#B5392B;
+    --font:"Poppins",Arial,Helvetica,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--ground);color:var(--ink);
+       font-family:var(--font);padding:0 16px 70px;font-size:14px;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto}
+  a{color:var(--gold-ink)}
+  header.topo{display:flex;align-items:center;gap:11px;flex-wrap:wrap;position:sticky;top:0;z-index:5;
+    padding:14px 0;margin-bottom:22px;background:var(--ground);border-bottom:1px solid var(--line)}
+  .busca{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .voltar{font-size:.82rem;font-weight:700;color:var(--ink-2);text-decoration:none}
+  .voltar:hover{color:var(--gold-ink)}
+  .voltar[hidden],#conteudo[hidden],#vista-lista[hidden]{display:none}
+  input[type=search]{min-width:230px;padding:10px 14px;border-radius:9px;font-family:var(--font);
+    font-size:.95rem;background:var(--card);border:1px solid var(--line-forte);color:var(--ink)}
+  input[type=search]::placeholder{color:var(--ink-3)}
+  input[type=search]:focus{outline:2px solid var(--gold);outline-offset:1px}
+  .lista-conta{font-size:.78rem;color:var(--ink-3);margin:10px 2px 0}
+
+  .ficha{padding:4px 2px 16px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+  .ficha .linha1{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .papel{font-size:2rem;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+  .empresa{font-size:1rem;color:var(--ink-2)}
+  .setor{font-size:.8rem;color:var(--ink-3)}
+  .cotacao{margin-left:auto;text-align:right}
+  .cotacao .v{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  .cotacao .d{font-size:.78rem;color:var(--ink-3);display:block}
+  .avisos{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .tag{font-size:.7rem;padding:4px 10px;border-radius:20px;border:1px solid var(--line-forte);
+    background:var(--card);color:var(--ink-2)}
+  .tag.alerta{border-color:rgba(181,57,43,.35);background:#FDF4F2;color:var(--vermelho)}
+
+  .grafico{border:1px solid var(--line);border-radius:14px;padding:16px 18px 10px;background:var(--card);margin-bottom:22px}
+  .periodos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .periodos button{background:var(--card);border:1px solid var(--line-forte);color:var(--ink-2);
+    padding:6px 13px;border-radius:8px;cursor:pointer;font-family:var(--font);font-size:.78rem;font-weight:600}
+  .periodos button:hover{border-color:var(--gold);color:var(--ink)}
+  .periodos button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  canvas{width:100%;height:260px;display:block;touch-action:pan-y}
+  .resumo-grafico{display:flex;gap:20px;flex-wrap:wrap;font-size:.78rem;color:var(--ink-3);padding:10px 2px 2px}
+  .resumo-grafico b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .resumo-grafico b.pos{color:var(--verde)} .resumo-grafico b.neg{color:var(--vermelho)}
+  .pos{color:var(--verde)} .neg{color:var(--vermelho)} .na{color:var(--ink-3)}
+
+  .paineis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
+  .painel{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:15px 14px}
+  .painel h3{margin:0 0 12px;font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--gold-ink);font-weight:700}
+  .painel dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:baseline}
+  .painel dt,.painel dd{padding:6px 0;border-top:1px solid var(--line)}
+  .painel dt:first-of-type,.painel dd:first-of-type{border-top:0;padding-top:0}
+  .painel dt{color:var(--ink-2);font-size:.8rem}
+  .painel dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:.88rem}
+  .painel dd .sob{display:block;font-size:.66rem;font-weight:500;line-height:1.2;margin-top:1px}
+  .painel .nota{font-size:.7rem;color:var(--ink-3);line-height:1.55;margin:10px 0 0}
+
+  .lista{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow-x:auto;margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:620px}
+  th{text-align:right;padding:11px 10px;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--ink-2);background:var(--card);border-bottom:1px solid var(--line-forte);
+    cursor:pointer;white-space:nowrap;user-select:none;position:sticky;top:0}
+  th:hover{color:var(--gold-ink)}
+  th.esq,td.esq{text-align:left}
+  td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  #corpo td:first-child{font-weight:700;color:var(--ink);cursor:pointer}
+  #corpo td.nome{color:var(--ink-2);max-width:260px;overflow:hidden;text-overflow:ellipsis}
+  #corpo tr:hover{background:#FFFBEF;cursor:pointer}
+  td a.lk{color:inherit;text-decoration:none}
+  td a.lk:hover{text-decoration:underline}
+  .tab-cart{min-width:520px}
+  .tab-cart th{cursor:default}
+  .tab-cart td.nome{color:var(--ink-2);max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  .tab-ret{min-width:0}
+  .tab-ret th{cursor:default}
+  .tab-ret td:first-child{text-align:left;color:var(--ink-2)}
+
+  .filtros{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .filtros-linha{display:flex;gap:6px;flex-wrap:wrap}
+  .filtros button{background:var(--card);border:1px solid var(--line-forte);color:var(--ink-2);
+    padding:5px 12px;border-radius:20px;cursor:pointer;font-family:var(--font);font-size:.75rem;font-weight:600}
+  .filtros button:hover{border-color:var(--gold);color:var(--ink)}
+  .filtros button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .filtros-linha.sub button{font-size:.7rem;padding:4px 10px;font-weight:500}
+
+  h2.sec{font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-2);margin:28px 0 11px;font-weight:700}
+  .sub-sec{font-size:.8rem;color:var(--ink-2);margin:-4px 0 12px;line-height:1.6}
+  .rodape{margin-top:26px;padding:16px 18px;border-radius:11px;background:var(--card);
+    border:1px solid var(--line);font-size:.76rem;line-height:1.7;color:var(--ink-2)}
+  .rodape b{color:var(--ink)}
+  .carregando{padding:50px;text-align:center;color:var(--ink-3)}
+  .vazio{padding:28px 6px;text-align:center;color:var(--ink-3);font-size:.8rem}
+  .dica{position:fixed;z-index:40;pointer-events:none;background:rgba(16,35,59,.94);color:#fff;
+    font-size:.72rem;padding:6px 10px;border-radius:7px;white-space:nowrap;display:none;
+    box-shadow:0 2px 8px rgba(16,35,59,.25)}
+  .dica b{display:block;font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .barra-peso{display:inline-block;height:7px;background:var(--ink);border-radius:3px;vertical-align:middle;margin-right:6px}
+  @media (max-width:600px){
+    .papel,.cotacao .v{font-size:1.55rem}
+    .cotacao{margin-left:0;text-align:left}
+    input[type=search]{min-width:0;width:100%}
+    .busca{width:100%}
+  }
+</style>
+</head>
+<body>
+<script src="menu.js"></script>
+<script src="filtros.js"></script>
+<div class="wrap">
+
+  <header class="topo">
+    <a class="voltar" id="voltar" href="etfs.html" hidden>&larr; Todos os ETFs</a>
+    <div class="busca">
+      <input type="search" id="busca" placeholder="Ticker, nome, índice ou gestora…" list="tickers" autocomplete="off" spellcheck="false">
+      <datalist id="tickers"></datalist>
+    </div>
+  </header>
+
+  <div id="conteudo"><div class="carregando">Carregando a base…</div></div>
+
+  <section id="vista-lista" hidden>
+    <h2 class="sec">ETFs listados na B3</h2>
+    <div class="filtros" id="filtros"></div>
+    <div id="filtros-num"></div>
+    <p class="lista-conta" id="lista-conta"></p>
+    <div class="lista">
+      <table>
+        <thead><tr id="cabeca"></tr></thead>
+        <tbody id="corpo"><tr><td colspan="12" class="carregando">…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="rodape" id="rodape"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var BASE = null, HIST = {}, LISTA = [], ATUAL = null, PERIODO = 365, CAT = "todos", INDICE = "";
+  var ordem = { col: "volume", asc: false };
+  var COR_LINHA = "#10233B";
+  var $ = function (id) { return document.getElementById(id); };
+  var ORDEM_CAT = ["acoes-br", "exterior", "renda-fixa", "cripto", "commodities", "fiis", "misto", "outro"];
+
+  function brl(v, casas) {
+    if (v === null || v === undefined || !isFinite(v)) return null;
+    return v.toLocaleString("pt-BR", { minimumFractionDigits: casas === undefined ? 2 : casas,
+                                       maximumFractionDigits: casas === undefined ? 2 : casas });
+  }
+  function num(v, casas, sufixo) {
+    var s = brl(v, casas);
+    return s === null ? '<span class="na">—</span>' : s + (sufixo || "");
+  }
+  function pct(v, casas) {        // retorno com sinal e cor
+    if (v === null || v === undefined || !isFinite(v)) return '<span class="na">—</span>';
+    return '<span class="' + (v >= 0 ? "pos" : "neg") + '">' + (v > 0 ? "+" : "") + brl(v, casas === undefined ? 1 : casas) + "%</span>";
+  }
+  function esc(s) {
+    return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
+  function dataBR(iso) {
+    if (!iso) return "—";
+    var p = String(iso).slice(0, 10).split("-");
+    return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso;
+  }
+  function grande(v) {
+    if (v === null || v === undefined || !isFinite(v)) return '<span class="na">—</span>';
+    if (Math.abs(v) >= 1e9) return "R$ " + brl(v / 1e9, 2) + " bi";
+    if (Math.abs(v) >= 1e6) return "R$ " + brl(v / 1e6, 1) + " mi";
+    return "R$ " + brl(v / 1e3, 0) + " mil";
+  }
+  // nome da CVM sem o juridiques ("FUNDO DE INDICE - RESPONSABILIDADE LIMITADA")
+  function curto(x) {
+    var n = x.nome_cvm || x.nome || "";
+    n = n.replace(/\s*-?\s*(RESPONSABILIDADE LIMITADA|RESP\.? LIMITADA|DE RESPONSABILIDADE LIMITADA)\s*$/i, "")
+         .replace(/\s*-?\s*(CLASSE (ÚNICA )?DE\s+ÍNDICE|FUNDO DE ÍNDICE|FUNDO DE INDICE|CLASSE DE ÍNDICE)( DE)?\s*/gi, " ")
+         .replace(/\s*-\s*$/, "").replace(/\s{2,}/g, " ").trim();
+    return n || x.nome;
+  }
+  function nomeCat(k) { return (BASE.categorias || {})[k] || k; }
+
+  // ---------- grafico de linha (o mesmo da ficha da acao) ----------
+  function desenhar(canvas, serie, cor, opt) {
+    opt = opt || {};
+    var dpr = window.devicePixelRatio || 1;
+    var L = canvas.clientWidth, A = canvas.clientHeight;
+    canvas.width = L * dpr; canvas.height = A * dpr;
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, L, A);
+    if (!serie || serie.length < 2) {
+      ctx.fillStyle = "rgba(16,35,59,.42)"; ctx.font = "13px Poppins, Arial";
+      ctx.fillText("Sem histórico para este período.", 12, A / 2);
+      canvas._linha = null;
+      return;
+    }
+    var mg = { e: 52, d: 10, t: 14, b: 22 };
+    var vs = serie.map(function (p) { return p[1]; });
+    var min = Math.min.apply(null, vs), max = Math.max.apply(null, vs);
+    if (max === min) { max += 1; min -= 1; }
+    var folga = (max - min) * 0.08; min -= folga; max += folga;
+    if (opt.ref !== undefined && opt.ref !== null) { min = Math.min(min, opt.ref); max = Math.max(max, opt.ref); }
+    if (min < 0 && Math.min.apply(null, vs) >= 0) min = 0;   // preco nao e negativo (HDEL11: eixo ia a -4,88)
+    var px = function (i) { return mg.e + (L - mg.e - mg.d) * (i / (serie.length - 1)); };
+    var py = function (v) { return mg.t + (A - mg.t - mg.b) * (1 - (v - min) / (max - min)); };
+    ctx.strokeStyle = "rgba(16,35,59,.10)"; ctx.fillStyle = "rgba(16,35,59,.48)";
+    ctx.font = "10px Poppins, Arial"; ctx.lineWidth = 1;
+    for (var k = 0; k <= 4; k++) {
+      var v = min + (max - min) * k / 4, y = Math.round(py(v)) + .5;
+      ctx.beginPath(); ctx.moveTo(mg.e, y); ctx.lineTo(L - mg.d, y); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(brl(v, opt.casas === undefined ? 2 : opt.casas), mg.e - 7, y + 3);
+    }
+    ctx.textAlign = "left"; ctx.fillText(dataBR(serie[0][0]), mg.e, A - 6);
+    ctx.textAlign = "right"; ctx.fillText(dataBR(serie[serie.length - 1][0]), L - mg.d, A - 6);
+    var grad = ctx.createLinearGradient(0, mg.t, 0, A - mg.b);
+    grad.addColorStop(0, cor + "2E"); grad.addColorStop(1, cor + "00");
+    ctx.beginPath(); ctx.moveTo(px(0), py(serie[0][1]));
+    serie.forEach(function (p, i) { ctx.lineTo(px(i), py(p[1])); });
+    ctx.lineTo(px(serie.length - 1), A - mg.b); ctx.lineTo(px(0), A - mg.b); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px(0), py(serie[0][1]));
+    serie.forEach(function (p, i) { ctx.lineTo(px(i), py(p[1])); });
+    ctx.strokeStyle = cor; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px(serie.length - 1), py(serie[serie.length - 1][1]), 3.5, 0, 7);
+    ctx.fillStyle = cor; ctx.fill();
+    // linha de referencia tracejada (a media, no historico do multiplo)
+    if (opt.ref !== undefined && opt.ref !== null) {
+      var yr = Math.round(py(opt.ref)) + .5;
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(16,35,59,.38)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(mg.e, yr); ctx.lineTo(L - mg.d, yr); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = "rgba(16,35,59,.62)"; ctx.font = "600 10px Poppins, Arial"; ctx.textAlign = "right";
+      ctx.fillText((opt.refNome || "") + " " + brl(opt.ref, 2), L - mg.d - 4, yr - 5);
+    }
+    // para o rotulo flutuante: a FOTO do grafico pronto e a geometria
+    canvas._hit = null;
+    canvas._linha = { serie: serie, L: L, A: A, e: mg.e, d: mg.d, t: mg.t, b: mg.b, py: py, cor: cor,
+                      dpr: dpr, moeda: opt.moeda !== false, casas: opt.casas === undefined ? 2 : opt.casas,
+                      data: opt.data || dataCurta,
+                      foto: ctx.getImageData(0, 0, canvas.width, canvas.height) };
+  }
+  // ---------- rotulo da barra (mouse ou toque) ----------
+  // Cada barras() guarda no canvas o que desenhou (_hit) e a grade (_grade);
+  // um ouvinte so, no documento, acha a COLUNA sob o cursor e, nela, a barra
+  // mais perto -- barra fina de 24 meses e pequena demais para acertar com o dedo.
+  var DICA = null;
+  function esconderDica() { if (DICA) DICA.style.display = "none"; }
+  function mostrarDica(ev) {
+    var c = ev.target, g = c._grade;
+    if (!c._hit || !c._hit.length || !g) { esconderDica(); return; }
+    var r = c.getBoundingClientRect(), mx = ev.clientX - r.left;
+    var col = Math.floor((mx - g.e) / g.larg);
+    var nela = c._hit.filter(function (b) { return b.i === col; });
+    if (!nela.length) { esconderDica(); return; }
+    var h = nela.reduce(function (a, b) { return Math.abs(b.cx - mx) < Math.abs(a.cx - mx) ? b : a; });
+    if (!DICA) { DICA = document.createElement("div"); DICA.className = "dica"; document.body.appendChild(DICA); }
+    var casas = g.casas !== undefined && g.casas !== null ? g.casas : (Math.abs(h.v) < 10 ? 2 : 0);
+    DICA.innerHTML = "<b>" + (g.moeda ? "R$ " : "") + brl(h.v, casas) + "</b>" + esc(h.rot) +
+                     (h.nome ? " · " + esc(h.nome) : "");
+    DICA.style.display = "block";
+    var x = ev.clientX + 14, y = ev.clientY - DICA.offsetHeight - 10;
+    if (x + DICA.offsetWidth > window.innerWidth - 8) x = ev.clientX - DICA.offsetWidth - 14;
+    DICA.style.left = Math.max(4, x) + "px";
+    DICA.style.top = Math.max(4, y) + "px";
+  }
+
+  // ---------- rotulo flutuante do grafico de linha (como no Status) ----------
+  // desenhar() guarda no canvas a FOTO do grafico pronto e a geometria
+  // (_linha). Com o cursor ou o dedo em cima, repoe a foto e desenha a mira
+  // no ponto mais perto: redesenhar a serie inteira a cada movimento, com
+  // 4 mil pregoes no "Max", travaria o celular.
+  // Clicar e arrastar (ou dois dedos, no celular) mede a variacao entre dois
+  // pontos, como no grafico do Google (pedido do Ricardo).
+  var MIRA = null, ANCORA = null, SEGURA = false;
+  function dataCurta(iso) { var p = String(iso).split("-"); return p[2] + "/" + p[1] + "/" + p[0].slice(2); }
+  function tirarMira() {
+    if (MIRA && MIRA._linha) {
+      var cx = MIRA.getContext("2d");
+      cx.setTransform(1, 0, 0, 1, 0, 0);
+      cx.putImageData(MIRA._linha.foto, 0, 0);
+    }
+    MIRA = null;
+  }
+  // o desenho tem a largura do clientWidth e o navegador o estica na caixa
+  // de conteudo (o canvas do modal tem padding): converter nas duas pontas
+  function geo(c, clientX) {
+    var g = c._linha, r = c.getBoundingClientRect(), cs = getComputedStyle(c);
+    var pe = parseFloat(cs.paddingLeft) || 0, pd = parseFloat(cs.paddingRight) || 0;
+    var pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
+    var cw = Math.max(1, r.width - pe - pd), ch = Math.max(1, r.height - pt - pb);
+    var n = g.serie.length, larg = g.L - g.e - g.d;
+    var mx = (clientX - r.left - pe) * g.L / cw;
+    return { c: c, g: g, r: r, pe: pe, pt: pt, cw: cw, ch: ch,
+             i: Math.max(0, Math.min(n - 1, Math.round((mx - g.e) / larg * (n - 1)))),
+             x: function (k) { return g.e + larg * k / (n - 1); } };
+  }
+  function limpo(o) {
+    if (MIRA && MIRA !== o.c) tirarMira();
+    var ctx = o.c.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.putImageData(o.g.foto, 0, 0);
+    ctx.setTransform(o.g.dpr, 0, 0, o.g.dpr, 0, 0);
+    MIRA = o.c;
+    return ctx;
+  }
+  function bolinha(ctx, x, y, cor) {
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7);
+    ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = cor; ctx.stroke();
+  }
+  function vertical(ctx, x, g, tracejada) {
+    ctx.save(); ctx.strokeStyle = "rgba(16,35,59,.38)"; ctx.lineWidth = 1;
+    if (tracejada) ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, g.t); ctx.lineTo(Math.round(x) + .5, g.A - g.b); ctx.stroke();
+    ctx.restore();
+  }
+  function dicaEm(html, sx, sy, centro) {
+    if (!DICA) { DICA = document.createElement("div"); DICA.className = "dica"; document.body.appendChild(DICA); }
+    DICA.innerHTML = html;
+    DICA.style.display = "block";
+    var w = DICA.offsetWidth, lx, ly;
+    if (centro) { lx = sx - w / 2; ly = sy - DICA.offsetHeight - 6; }
+    else {
+      lx = sx + 12; ly = sy - DICA.offsetHeight - 12;
+      if (lx + w > window.innerWidth - 8) lx = sx - w - 12;
+    }
+    if (ly < 4) ly = sy + 14;
+    DICA.style.left = Math.max(4, Math.min(lx, window.innerWidth - w - 4)) + "px";
+    DICA.style.top = ly + "px";
+  }
+  function mira(c, clientX) {
+    var o = geo(c, clientX), g = o.g, s = g.serie;
+    if (ANCORA && ANCORA.c === c) return faixa(o, ANCORA.i);
+    var x = o.x(o.i), y = g.py(s[o.i][1]);
+    var ctx = limpo(o);
+    vertical(ctx, x, g, false);
+    ctx.save(); ctx.strokeStyle = "rgba(16,35,59,.38)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(g.e, Math.round(y) + .5); ctx.lineTo(g.L - g.d, Math.round(y) + .5); ctx.stroke();
+    ctx.restore();
+    bolinha(ctx, x, y, g.cor);
+    dicaEm("<b>" + (g.moeda ? "R$ " : "") + brl(s[o.i][1], g.casas) + "</b>" + esc(g.data(s[o.i][0])),
+           o.r.left + o.pe + x * o.cw / g.L, o.r.top + o.pt + y * o.ch / g.A);
+  }
+  // variacao entre dois pontos, sempre do mais antigo para o mais novo
+  function faixa(o, outro) {
+    var g = o.g, s = g.serie, a = Math.min(outro, o.i), b = Math.max(outro, o.i);
+    var va = s[a][1], vb = s[b][1], dif = vb - va, pct = va ? (vb / va - 1) * 100 : 0;
+    var sobe = dif >= 0, cor = sobe ? "#1C7F4D" : "#B5392B";
+    var xa = o.x(a), xb = o.x(b);
+    var ctx = limpo(o);
+    ctx.fillStyle = sobe ? "rgba(28,127,77,.10)" : "rgba(181,57,43,.10)";
+    ctx.fillRect(xa, g.t, Math.max(1, xb - xa), g.A - g.b - g.t);
+    ctx.beginPath();
+    for (var k = a; k <= b; k++) { var yk = g.py(s[k][1]); k === a ? ctx.moveTo(o.x(k), yk) : ctx.lineTo(o.x(k), yk); }
+    ctx.strokeStyle = cor; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.stroke();
+    vertical(ctx, xa, g, true); vertical(ctx, xb, g, true);
+    bolinha(ctx, xa, g.py(va), cor); bolinha(ctx, xb, g.py(vb), cor);
+    var sinal = sobe ? "+" : "−";
+    dicaEm('<b style="color:' + (sobe ? "#8FE0B0" : "#F5A99C") + '">' + sinal + (g.moeda ? "R$ " : "") +
+           brl(Math.abs(dif), g.casas) + " (" + sinal + brl(Math.abs(pct), 2) + "%)</b>" +
+           esc(g.data(s[a][0])) + " → " + esc(g.data(s[b][0])),
+           o.r.left + o.pe + (xa + xb) / 2 * o.cw / g.L, o.r.top + o.pt + g.t * o.ch / g.A, true);
+  }
+
+  document.addEventListener("mousedown", function (ev) {
+    var c = ev.target;
+    if (ev.button !== 0 || !c || c.tagName !== "CANVAS" || !c._linha) return;
+    ev.preventDefault();               // sem selecionar texto enquanto arrasta
+    ANCORA = { c: c, i: geo(c, ev.clientX).i };
+    mira(c, ev.clientX);
+  });
+  document.addEventListener("mouseup", function (ev) {
+    if (!ANCORA) return;
+    // soltou depois de arrastar: a faixa fica na tela ate o mouse mexer
+    SEGURA = geo(ANCORA.c, ev.clientX).i !== ANCORA.i;
+    ANCORA = null;
+  });
+  ["mousemove", "click"].forEach(function (tipo) {
+    document.addEventListener(tipo, function (ev) {
+      if (tipo === "click" && SEGURA) { SEGURA = false; return; }
+      if (ANCORA) {
+        if (ev.buttons & 1) { mira(ANCORA.c, ev.clientX); return; }   // arrastando, mesmo fora do grafico
+        ANCORA = null;                                               // soltou fora da janela
+      }
+      var c = ev.target;
+      if (c && c.tagName === "CANVAS" && c._linha) { mira(c, ev.clientX); return; }
+      tirarMira();
+      if (c && c.tagName === "CANVAS" && c._hit) mostrarDica(ev);
+      else esconderDica();
+    });
+  });
+  // no celular: um dedo arrastando mostra o rotulo; dois dedos medem a
+  // variacao entre eles. O canvas tem touch-action:pan-y, entao rolar a
+  // pagina na vertical continua funcionando.
+  ["touchstart", "touchmove"].forEach(function (tipo) {
+    document.addEventListener(tipo, function (ev) {
+      var c = ev.target;
+      if (!c || c.tagName !== "CANVAS" || !c._linha) return;
+      if (ev.touches.length === 1) mira(c, ev.touches[0].clientX);
+      else if (ev.touches.length === 2) faixa(geo(c, ev.touches[1].clientX), geo(c, ev.touches[0].clientX).i);
+    }, { passive: true });
+  });
+  document.documentElement.addEventListener("mouseleave", function () { if (!ANCORA) { tirarMira(); esconderDica(); } });
+  window.addEventListener("scroll", function () { tirarMira(); esconderDica(); }, { passive: true });
+
+  // ---------- endereco proprio de cada ETF (?t=BOVA11), como acoes e fiis ----------
+  var VOLTANDO = false, PRIMEIRA = true;
+  function tickerDaUrl() {
+    var q = new URLSearchParams(location.search).get("t") || (location.hash || "").replace("#", "");
+    return (q || "").trim().toUpperCase();
+  }
+  function marcarUrl(t) {
+    document.title = t + " — ETF — Muita Ação";
+    if (VOLTANDO) return;
+    var alvo = "?t=" + encodeURIComponent(t);
+    if (location.search === alvo && !location.hash) { PRIMEIRA = false; return; }
+    try { history[PRIMEIRA ? "replaceState" : "pushState"]({ t: t }, "", alvo); } catch (e) { /* file:// */ }
+    PRIMEIRA = false;
+  }
+  function cliqueSimples(ev) {
+    return !(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button === 1);
+  }
+
+  // historico.json e cotacao CRUA: o desdobramento do ETF (SPXI11 1:8 em
+  // 01/2026) sai do pipeline em `eventos` ([[ultimo dia com, mult]]) e o
+  // preco ate essa data e dividido -- a mesma regra da fiis.html
+  var AJ = {};
+  function serieHoje(t) {
+    if (AJ[t]) return AJ[t];
+    var ev = (BASE.etfs[t] || {}).eventos || [];
+    AJ[t] = (HIST[t] || []).map(function (p) {
+      var f = 1;
+      ev.forEach(function (e) { if (p[0] <= e[0] && e[1]) f *= e[1]; });
+      return [p[0], p[1] / f];
+    });
+    return AJ[t];
+  }
+  function fatiar(t, dias) {
+    var s = serieHoje(t);
+    if (!s.length) return [];
+    var limite = new Date(s[s.length - 1][0]);
+    limite.setDate(limite.getDate() - dias);
+    var iso = limite.toISOString().slice(0, 10);
+    var corte = s.filter(function (p) { return p[0] >= iso; });
+    return corte.length >= 2 ? corte : s.slice(-2);
+  }
+
+  // ---------- ficha ----------
+  function painel(tit, linhas, nota) {
+    return '<div class="painel"><h3>' + tit + '</h3><dl>' + linhas.map(function (l) {
+      return '<dt>' + l[0] + '</dt><dd>' + l[1] + '</dd>';
+    }).join("") + '</dl>' + (nota ? '<p class="nota">' + nota + '</p>' : "") + '</div>';
+  }
+  function cobertura(m, k) {
+    var c = (m.cobertura || {})[k];
+    return c !== undefined && c < 99.5 ? ' <span class="na sob">' + brl(c, 0) + "% do peso</span>" : "";
+  }
+  function abrir(t) {
+    var x = BASE.etfs[t];
+    if (!x) return;
+    ATUAL = t;
+    marcarUrl(t);
+    $("vista-lista").hidden = true; $("conteudo").hidden = false; $("voltar").hidden = false;
+    var idx = x.indice ? BASE.indices[x.indice] : null;
+    var tags = [nomeCat(x.categoria)];
+    if (idx) tags.push("segue o " + idx.nome);
+    if (x.gestor) tags.push("gestão: " + x.gestor);
+    if (x.administrador && x.administrador !== x.gestor) tags.push("adm.: " + x.administrador);
+    if (x.cnpj) tags.push("CNPJ " + x.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"));
+    var alertas = [];
+    if (!x.cnpj) alertas.push("sem cadastro da CVM ligado a este código: só a cotação da B3");
+    if (x.hist_desde && x.hist_desde >= "2025-11-01" && x.categoria === "renda-fixa")
+      alertas.push("histórico desde " + dataBR(x.hist_desde) + " (a B3 só guarda um ano do arquivo destes)");
+
+    var h = '<section class="ficha"><div class="linha1">' +
+      '<span class="papel">' + esc(t) + '</span><span class="empresa">' + esc(curto(x)) + '</span>' +
+      '<span class="cotacao"><span class="v">R$ ' + brl(x.preco) + '</span>' +
+      '<span class="d">fechamento de ' + dataBR(x.data) + '</span></span></div>' +
+      '<div class="avisos">' + alertas.map(function (a) { return '<span class="tag alerta">' + esc(a) + '</span>'; }).join("") +
+      tags.map(function (a) { return '<span class="tag">' + esc(a) + '</span>'; }).join("") + '</div></section>';
+
+    h += '<section class="grafico"><div class="periodos" id="periodos">' +
+      [["1m", 31], ["3m", 92], ["6m", 183], ["12m", 365], ["36m", 1096], ["60m", 1826], ["Máx", 99999]].map(function (p) {
+        return '<button data-d="' + p[1] + '" aria-pressed="' + (p[1] === PERIODO) + '">' + p[0] + '</button>';
+      }).join("") + '</div><canvas id="chart"></canvas><div class="resumo-grafico" id="resumo-grafico"></div></section>';
+
+    var r = x.ret || {}, c = x.cdi || {};
+    var jan = [["m1", "1 mês"], ["m3", "3 meses"], ["ano", "No ano"], ["m12", "12 meses"], ["m36", "36 meses"], ["m60", "60 meses"]];
+    // "% do CDI" so na renda fixa: num ETF de acoes, 659% do CDI no mes nao diz nada
+    var rf = x.categoria === "renda-fixa";
+    var tabRet = '<div class="painel"><h3>Retorno da cotação</h3><table class="tab-ret"><thead><tr>' +
+      '<th class="esq">Janela</th><th>' + esc(t) + '</th><th>CDI</th>' + (rf ? '<th>% do CDI</th>' : "") + '</tr></thead><tbody>' +
+      jan.map(function (j) {
+        var a = r[j[0]], b = c[j[0]];
+        var rel = a !== null && a !== undefined && b ? brl(a / b * 100, 0) + "%" : '<span class="na">—</span>';
+        return '<tr><td>' + j[1] + '</td><td>' + pct(a, 2) + '</td><td>' + num(b, 2, "%") + '</td>' +
+          (rf ? '<td>' + rel + '</td>' : "") + '</tr>';
+      }).join("") + '</tbody></table><p class="nota">Só a cotação: o ETF que distribui rendimento ' +
+      '(os de dividendos e os “high income”) rende mais que isso. ' +
+      '<a href="comparador.html#a=A:' + encodeURIComponent(t) + '">Comparar com Ibovespa, S&amp;P e IPCA</a></p></div>';
+
+    var fundo = painel("Fundo", [
+      ["Patrimônio líquido", grande(x.pl) + (x.pl_data ? ' <span class="na sob">' + dataBR(x.pl_data) + '</span>' : "")],
+      ["Volume no pregão", grande(x.volume)],
+      ["Volatilidade 12m", num(x.vol_12m, 1, "%")],
+      ["Início do fundo", x.inicio ? dataBR(x.inicio) : num(null)],
+      ["Cotação desde", x.hist_desde ? dataBR(x.hist_desde) : num(null)],
+      ["Taxa de administração", '<span class="na">não publicada</span>']
+    ], "A CVM não publica a taxa de administração dos ETFs em dado aberto: veja o regulamento na gestora.");
+
+    var mult = "";
+    if (idx) {
+      var m = idx.multiplos;
+      mult = painel("Carteira do " + esc(idx.nome), [
+        ["P/L", num(m.p_l, 2) + cobertura(m, "p_l")],
+        ["P/VP", num(m.p_vp, 2) + cobertura(m, "p_vp")],
+        ["Dividend yield", num(m.dy, 2, "%") + cobertura(m, "dy")],
+        ["ROE", num(m.roe, 1, "%") + cobertura(m, "roe")],
+        ["EV/EBIT", num(m.ev_ebit, 2) + (m.ev_ebit === null ? ' <span class="na sob">banco não tem EBIT</span>' : cobertura(m, "ev_ebit"))],
+        ["Papéis", brl(idx.n, 0)]
+      ], "A carteira teórica da B3 de " + dataBR(idx.data) + " lida como uma empresa só: valor de mercado " +
+         "de cada papel pelo peso dele no índice, sobre a soma dos lucros, patrimônios e EBIT de 12 meses. " +
+         "Quem teve prejuízo entra com o lucro negativo. É a carteira do índice, não a do fundo no dia.");
+    }
+    h += '<div class="paineis">' + tabRet + (mult || "") + fundo + '</div>';
+
+    if (idx) {
+      h += '<h2 class="sec">O que tem dentro: carteira do ' + esc(idx.nome) + '</h2>' +
+        '<p class="sub-sec">Carteira teórica da B3 de ' + dataBR(idx.data) + ', pelo peso no índice. ' +
+        'Os múltiplos de cada papel são os da ficha da ação.</p>' +
+        '<div class="lista"><table class="tab-cart"><thead><tr><th class="esq">Ticker</th><th class="esq">Empresa</th>' +
+        '<th>Peso</th><th>P/L</th><th>P/VP</th><th>DY</th></tr></thead><tbody>' +
+        (function () {
+          var maior = idx.itens.length ? idx.itens[0][1] : 1;
+          return idx.itens.map(function (i) {
+            var temFicha = !!i[2];
+            return '<tr><td class="esq">' + (temFicha ? '<a class="lk" href="acoes.html?t=' + encodeURIComponent(i[0]) + '"><b>' +
+              esc(i[0]) + '</b></a>' : '<b>' + esc(i[0]) + '</b>') + '</td><td class="esq nome">' +
+              (temFicha ? esc(i[2]) : '<span class="na">fora da nossa base</span>') + '</td><td>' +
+              '<span class="barra-peso" style="width:' + Math.max(2, Math.round(i[1] / maior * 60)) + 'px"></span>' +
+              brl(i[1], 2) + '%</td><td>' + num(i[3], 2) + '</td><td>' + num(i[4], 2) + '</td><td>' + num(i[5], 2, "%") + '</td></tr>';
+          }).join("");
+        })() + '</tbody></table></div>';
+    }
+    $("conteudo").innerHTML = h;
+    $("periodos").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button"); if (!b) return;
+      PERIODO = Number(b.dataset.d);
+      Array.prototype.forEach.call($("periodos").children, function (y) { y.setAttribute("aria-pressed", y === b); });
+      grafPreco();
+    });
+    grafPreco();
+  }
+  function grafPreco() {
+    var s = fatiar(ATUAL, PERIODO);
+    desenhar($("chart"), s, COR_LINHA, {});
+    if (s.length >= 2) {
+      var vs = s.map(function (p) { return p[1]; });
+      var v = (s[s.length - 1][1] / s[0][1] - 1) * 100;
+      $("resumo-grafico").innerHTML = 'No período: <b class="' + (v >= 0 ? "pos" : "neg") + '">' + (v >= 0 ? "+" : "") +
+        brl(v, 1) + '%</b> <span>Mínima: <b>R$ ' + brl(Math.min.apply(null, vs)) + '</b></span> <span>Máxima: <b>R$ ' +
+        brl(Math.max.apply(null, vs)) + '</b></span>';
+    } else $("resumo-grafico").innerHTML = "";
+  }
+
+  // ---------- lista ----------
+  var FILTROS = null;
+  var COLUNAS = [
+    ["ticker", "Ticker", "esq"], ["nome", "Nome", "esq"], ["cat", "Categoria", "esq"], ["preco", "Preço"],
+    ["m1", "1 mês"], ["ano", "No ano"], ["m12", "12 meses"], ["vol", "Volat. 12m"],
+    ["p_l", "P/L*"], ["dy", "DY*"], ["pl", "Patrimônio"], ["volume", "Volume"]
+  ];
+  function criarFiltros() {
+    var q = new URLSearchParams(location.search);
+    if (q.get("cat") && ORDEM_CAT.indexOf(q.get("cat")) >= 0) CAT = q.get("cat");
+    if (q.get("indice")) INDICE = q.get("indice");
+    FILTROS = Filtros({
+      el: $("filtros-num"),
+      grupos: [
+        { nome: "Retorno da cotação", campos: [
+          { k: "m1", nome: "1 mês", unid: "%" }, { k: "ano", nome: "No ano", unid: "%" },
+          { k: "m12", nome: "12 meses", unid: "%" }, { k: "m36", nome: "36 meses", unid: "%" },
+          { k: "pct_cdi_12m", nome: "% do CDI em 12 meses", unid: "%" }] },
+        { nome: "Carteira do índice", nota: "Só os ETFs de ações que seguem um índice da B3 com carteira publicada.",
+          campos: [
+          { k: "p_l", nome: "P/L", unid: "×" }, { k: "p_vp", nome: "P/VP", unid: "×" },
+          { k: "dy", nome: "Dividend yield", unid: "%" }, { k: "roe", nome: "ROE", unid: "%" },
+          { k: "ev_ebit", nome: "EV/EBIT", unid: "×" }] },
+        { nome: "Tamanho e risco", campos: [
+          { k: "pl", nome: "Patrimônio líquido", unid: "mi", mult: 1e6 },
+          { k: "volume", nome: "Volume no pregão", unid: "mi", mult: 1e6 },
+          { k: "vol", nome: "Volatilidade 12m", unid: "%" }] }
+      ],
+      aoMudar: function () {
+        render();
+        try { history.replaceState({}, "", urlLista()); } catch (e) { /* file:// */ }
+      }
+    });
+  }
+  function urlLista() {
+    var q = new URLSearchParams(FILTROS ? FILTROS.consulta() : "");
+    if (CAT !== "todos") q.set("cat", CAT);
+    if (INDICE) q.set("indice", INDICE);
+    var s = q.toString();
+    return location.pathname + (s ? "?" + s : "");
+  }
+  function mostrarLista(empurrar) {
+    ATUAL = null;
+    $("conteudo").hidden = true; $("vista-lista").hidden = false; $("voltar").hidden = true;
+    document.title = "ETFs — Muita Ação";
+    if (empurrar) { try { history.pushState({}, "", urlLista()); } catch (e) { /* file:// */ } }
+    render();
+  }
+  function cabecalho() {
+    $("cabeca").innerHTML = COLUNAS.map(function (c) {
+      return '<th data-col="' + c[0] + '"' + (c[2] ? ' class="' + c[2] + '"' : "") +
+        (ordem.col === c[0] ? ' aria-sort="' + (ordem.asc ? "ascending" : "descending") + '"' : "") +
+        ">" + c[1] + (ordem.col === c[0] ? (ordem.asc ? " ↑" : " ↓") : "") + "</th>";
+    }).join("");
+  }
+  function render() {
+    if (!FILTROS) return;
+    var q = $("busca").value.trim().toUpperCase();
+    var linhas = LISTA.filter(function (x) {
+      if (CAT !== "todos" && x.categoria !== CAT) return false;
+      if (INDICE && x.indice !== INDICE) return false;
+      if (!FILTROS.passa(x.ord)) return false;
+      if (!q) return true;
+      return x.busca.indexOf(q) >= 0;
+    });
+    var c = ordem.col, s = ordem.asc ? 1 : -1;
+    linhas.sort(function (a, b) {
+      var va = a.ord[c], vb = b.ord[c];
+      if (va === null || va === undefined) return 1;
+      if (vb === null || vb === undefined) return -1;
+      return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * s;
+    });
+    cabecalho();
+    $("lista-conta").textContent = (linhas.length === LISTA.length
+      ? LISTA.length + " ETFs · clique no título de uma coluna para ordenar"
+      : linhas.length + " de " + LISTA.length + " ETFs passam no filtro") +
+      " · * da carteira do índice, nos ETFs de ações que seguem um índice da B3";
+    $("corpo").innerHTML = linhas.map(function (x) {
+      var o = x.ord;
+      return '<tr data-t="' + x.ticker + '"><td><a class="lk" href="?t=' + encodeURIComponent(x.ticker) + '">' +
+        x.ticker + '</a></td><td class="esq nome" title="' + esc(o.nome) + '">' + esc(o.nome) + '</td>' +
+        '<td class="esq">' + esc(nomeCat(x.categoria)) + (x.indice ? ' <span class="na">· ' + esc(x.indice) + '</span>' : "") + '</td>' +
+        '<td>' + num(x.preco) + '</td><td>' + pct(o.m1) + '</td><td>' + pct(o.ano) + '</td><td>' + pct(o.m12) + '</td>' +
+        '<td>' + num(o.vol, 1, "%") + '</td><td>' + num(o.p_l, 2) + '</td><td>' + num(o.dy, 2, "%") + '</td>' +
+        '<td>' + grande(o.pl) + '</td><td>' + grande(o.volume) + '</td></tr>';
+    }).join("") || '<tr><td colspan="12" class="carregando">Nenhum ETF passa nesses filtros.</td></tr>';
+  }
+  function montarFiltros() {
+    var cont = {};
+    LISTA.forEach(function (x) { cont[x.categoria] = (cont[x.categoria] || 0) + 1; });
+    var h = '<div class="filtros-linha"><button data-c="todos" aria-pressed="' + (CAT === "todos") + '">Todos · ' + LISTA.length + '</button>' +
+      ORDEM_CAT.filter(function (k) { return cont[k]; }).map(function (k) {
+        return '<button data-c="' + k + '" aria-pressed="' + (CAT === k) + '">' + esc(nomeCat(k)) + ' · ' + cont[k] + '</button>';
+      }).join("") + '</div>';
+    if (CAT === "acoes-br") {
+      var idx = {};
+      LISTA.forEach(function (x) { if (x.indice) idx[x.indice] = (idx[x.indice] || 0) + 1; });
+      var ks = Object.keys(idx).sort(function (a, b) { return idx[b] - idx[a] || a.localeCompare(b); });
+      h += '<div class="filtros-linha sub"><button data-i="" aria-pressed="' + (!INDICE) + '">Todos os índices</button>' +
+        ks.map(function (k) {
+          return '<button data-i="' + k + '" aria-pressed="' + (k === INDICE) + '" title="' + esc(BASE.indices[k].nome) + '">' +
+            esc(k) + ' · ' + idx[k] + '</button>';
+        }).join("") + '</div>';
+    }
+    $("filtros").innerHTML = h;
+  }
+  $("filtros").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.c !== undefined) { CAT = b.dataset.c; INDICE = ""; }
+    else INDICE = b.dataset.i;
+    montarFiltros();
+    render();
+    try { history.replaceState({}, "", urlLista()); } catch (e) { /* file:// */ }
+  });
+  $("cabeca").addEventListener("click", function (ev) {
+    var th = ev.target.closest("th"); if (!th) return;
+    var c = th.dataset.col;
+    ordem = ordem.col === c ? { col: c, asc: !ordem.asc } : { col: c, asc: ["ticker", "nome", "cat"].indexOf(c) >= 0 };
+    render();
+  });
+
+  Promise.all([
+    fetch("etfs.json").then(function (r) { return r.json(); }),
+    fetch("historico.json").then(function (r) { return r.json(); }).catch(function () { return {}; })
+  ]).then(function (res) {
+    BASE = res[0]; HIST = res[1];
+    Object.keys(BASE.etfs).forEach(function (t) {
+      var x = Object.assign({ ticker: t }, BASE.etfs[t]);
+      var r = x.ret || {}, m = x.indice ? (BASE.indices[x.indice] || {}).multiplos || {} : {};
+      var cdi12 = (x.cdi || {}).m12;
+      x.ord = { ticker: t, nome: curto(x), cat: nomeCat(x.categoria), preco: x.preco, m1: r.m1, ano: r.ano,
+                m12: r.m12, m36: r.m36, vol: x.vol_12m, pl: x.pl, volume: x.volume,
+                pct_cdi_12m: r.m12 !== null && r.m12 !== undefined && cdi12 ? r.m12 / cdi12 * 100 : null,
+                p_l: m.p_l, p_vp: m.p_vp, dy: m.dy, roe: m.roe, ev_ebit: m.ev_ebit };
+      x.busca = (t + " " + (x.nome || "") + " " + (x.nome_cvm || "") + " " + (x.gestor || "") + " " +
+                 (x.indice || "") + " " + (x.indice ? BASE.indices[x.indice].nome : "") + " " + nomeCat(x.categoria)).toUpperCase();
+      LISTA.push(x);
+    });
+    $("tickers").innerHTML = LISTA.map(function (x) { return '<option value="' + x.ticker + '">' + esc(curto(x)) + "</option>"; }).join("");
+    var nCad = LISTA.filter(function (x) { return x.cnpj; }).length;
+    var nIdx = LISTA.filter(function (x) { return x.indice; }).length;
+    $("rodape").innerHTML =
+      "<b>" + LISTA.length + " ETFs</b> com negócio na B3 nos últimos pregões (Fiagro, FI-Infra e FIP-IE, que " +
+      "negociam no mesmo segmento, ficam fora). Cotação do pregão da B3; os ETFs de renda fixa vêm do arquivo de " +
+      "negócios consolidados, porque não estão no COTAHIST, e o histórico deles começa em novembro de 2025. " +
+      "<br><br><b>Nome completo, patrimônio, gestora e administradora</b> são do cadastro da CVM. O cadastro não traz " +
+      "o código de negociação: ele foi ligado ao CNPJ pela carteira mensal dos outros fundos (que escreve o código ao " +
+      "lado do CNPJ), pela cota do fim do mês contra o fechamento na bolsa e pelo nome — " + nCad + " de " +
+      LISTA.length + " ETFs ligados. <b>Categoria</b> é nossa, pelo nome do índice. " +
+      "<br><br><b>Múltiplos da carteira</b> (" + nIdx + " ETFs): a carteira teórica do dia do índice da B3 que o fundo segue, " +
+      "com o P/L, o P/VP, o DY e o EV/EBIT de cada ação da nossa base, somados como uma empresa só. Saem só quando o " +
+      "nome do fundo diz o índice da B3; carteira de índice de outra provedora (MSCI, Morningstar, MarketVector…) não " +
+      "é publicada. <b>Retorno</b> só da cotação. <b>Volatilidade</b>: desvio dos retornos diários de 12 meses, anualizado." +
+      "<br><br>Conteúdo educacional, não é recomendação de investimento.";
+    criarFiltros();
+    montarFiltros();
+    var pedido = tickerDaUrl();
+    if (BASE.etfs[pedido]) abrir(pedido);
+    else { PRIMEIRA = false; mostrarLista(false); }
+  }).catch(function () {
+    $("conteudo").innerHTML = '<div class="carregando">Não consegui carregar a base de ETFs.</div>';
+  });
+
+  $("busca").addEventListener("input", function () {
+    var t = $("busca").value.trim().toUpperCase();
+    if (BASE && BASE.etfs[t]) { abrir(t); return; }
+    if (t && $("vista-lista").hidden) mostrarLista(true);
+    else render();
+  });
+  $("voltar").addEventListener("click", function (ev) {
+    if (!cliqueSimples(ev)) return;
+    ev.preventDefault();
+    mostrarLista(true);
+    window.scrollTo({ top: 0 });
+  });
+  $("corpo").addEventListener("click", function (ev) {
+    var tr = ev.target.closest("tr");
+    if (!tr || !tr.dataset.t || !cliqueSimples(ev)) return;
+    ev.preventDefault();
+    abrir(tr.dataset.t); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  window.addEventListener("popstate", function () {
+    if (!BASE) return;
+    var t = tickerDaUrl();
+    if (BASE.etfs[t]) { VOLTANDO = true; abrir(t); VOLTANDO = false; return; }
+    var q = new URLSearchParams(location.search);
+    CAT = ORDEM_CAT.indexOf(q.get("cat")) >= 0 ? q.get("cat") : "todos";
+    INDICE = q.get("indice") || "";
+    montarFiltros();
+    if (FILTROS) FILTROS.lerUrl();
+    mostrarLista(false);
+  });
+  window.addEventListener("resize", function () { if (ATUAL) grafPreco(); });
+})();
+</script>
+</body>
+</html>
