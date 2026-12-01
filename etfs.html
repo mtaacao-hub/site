@@ -88,7 +88,8 @@
   .tab-cart{min-width:520px}
   .tab-cart th{cursor:default}
   .tab-cart td.nome{color:var(--ink-2);max-width:220px;overflow:hidden;text-overflow:ellipsis}
-  .tab-ret{min-width:0}
+  .tab-ret{min-width:0;width:100%}
+  .tab-ret.quatro th,.tab-ret.quatro td{padding-left:6px;padding-right:6px}
   .tab-ret th{cursor:default}
   .tab-ret td:first-child{text-align:left;color:var(--ink-2)}
 
@@ -482,6 +483,8 @@
     var idx = x.indice ? BASE.indices[x.indice] : null;
     var tags = [nomeCat(x.categoria)];
     if (idx) tags.push("segue o " + idx.nome);
+    if (x.distribui === true) tags.push("distribui rendimento");
+    if (x.distribui === false) tags.push("não distribui: os proventos ficam no fundo");
     if (x.gestor) tags.push("gestão: " + x.gestor);
     if (x.administrador && x.administrador !== x.gestor) tags.push("adm.: " + x.administrador);
     if (x.cnpj) tags.push("CNPJ " + x.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"));
@@ -506,20 +509,33 @@
     var jan = [["m1", "1 mês"], ["m3", "3 meses"], ["ano", "No ano"], ["m12", "12 meses"], ["m36", "36 meses"], ["m60", "60 meses"]];
     // "% do CDI" so na renda fixa: num ETF de acoes, 659% do CDI no mes nao diz nada
     var rf = x.categoria === "renda-fixa";
-    var tabRet = '<div class="painel"><h3>Retorno da cotação</h3><table class="tab-ret"><thead><tr>' +
-      '<th class="esq">Janela</th><th>' + esc(t) + '</th><th>CDI</th>' + (rf ? '<th>% do CDI</th>' : "") + '</tr></thead><tbody>' +
+    // quem distribui ganha a coluna com o rendimento reinvestido; a nota diz
+    // o que vale para ESTE ETF (o DIVO11, de dividendos, nao distribui)
+    var dist = x.distribui === true, rt = x.ret_total || {};
+    var notaRet = dist
+      ? "“+ rendim.”: cotação mais os rendimentos distribuídos, reinvestidos. A B3 só mostra os 12 últimos " +
+        "rendimentos, então a coluna começa em " + dataBR(x.dist_desde) + " e cresce daqui em diante."
+      : x.distribui === false
+        ? "Este ETF não distribui: o que as ações ou títulos da carteira pagam fica no fundo e já está na cotação."
+        : "Só a cotação. A B3 não informa rendimento para este ETF.";
+    var tabRet = '<div class="painel"><h3>Retorno</h3><table class="tab-ret' + (dist || rf ? " quatro" : "") + '"><thead><tr>' +
+      '<th class="esq">Janela</th><th>' + (dist ? "Cotação" : esc(t)) + '</th>' + (dist ? '<th title="Cotação mais os rendimentos, reinvestidos">+ rendim.</th>' : "") +
+      '<th>CDI</th>' + (rf ? '<th>% do CDI</th>' : "") + '</tr></thead><tbody>' +
       jan.map(function (j) {
         var a = r[j[0]], b = c[j[0]];
         var rel = a !== null && a !== undefined && b ? brl(a / b * 100, 0) + "%" : '<span class="na">—</span>';
-        return '<tr><td>' + j[1] + '</td><td>' + pct(a, 2) + '</td><td>' + num(b, 2, "%") + '</td>' +
-          (rf ? '<td>' + rel + '</td>' : "") + '</tr>';
-      }).join("") + '</tbody></table><p class="nota">Só a cotação: o ETF que distribui rendimento ' +
-      '(os de dividendos e os “high income”) rende mais que isso. ' +
+        return '<tr><td>' + j[1] + '</td><td>' + pct(a, 2) + '</td>' + (dist ? '<td>' + pct(rt[j[0]], 2) + '</td>' : "") +
+          '<td>' + num(b, 2, "%") + '</td>' + (rf ? '<td>' + rel + '</td>' : "") + '</tr>';
+      }).join("") + '</tbody></table><p class="nota">' + notaRet + ' ' +
       '<a href="comparador.html#a=A:' + encodeURIComponent(t) + '">Comparar com Ibovespa, S&amp;P e IPCA</a></p></div>';
 
     var fundo = painel("Fundo", [
       ["Patrimônio líquido", grande(x.pl) + (x.pl_data ? ' <span class="na sob">' + dataBR(x.pl_data) + '</span>' : "")],
       ["Volume no pregão", grande(x.volume)],
+      ["Rendimento 12 meses", x.distribui === true
+        ? "R$ " + brl(x.dist_12m, 2) + " por cota · " + num(x.dy_12m, 2, "%") +
+          (x.dist_ultima ? ' <span class="na sob">último: R$ ' + brl(x.dist_ultima[1], 4) + " com data-com " + dataBR(x.dist_ultima[0]) + "</span>" : "")
+        : x.distribui === false ? "não distribui" : '<span class="na">sem dado na B3</span>'],
       ["Volatilidade 12m", num(x.vol_12m, 1, "%")],
       ["Início do fundo", x.inicio ? dataBR(x.inicio) : num(null)],
       ["Cotação desde", x.hist_desde ? dataBR(x.hist_desde) : num(null)],
@@ -532,13 +548,15 @@
       mult = painel("Carteira do " + esc(idx.nome), [
         ["P/L", num(m.p_l, 2) + cobertura(m, "p_l")],
         ["P/VP", num(m.p_vp, 2) + cobertura(m, "p_vp")],
-        ["Dividend yield", num(m.dy, 2, "%") + cobertura(m, "dy")],
+        ["DY das ações", num(m.dy, 2, "%") + cobertura(m, "dy")],
         ["ROE", num(m.roe, 1, "%") + cobertura(m, "roe")],
         ["EV/EBIT", num(m.ev_ebit, 2) + (m.ev_ebit === null ? ' <span class="na sob">banco não tem EBIT</span>' : cobertura(m, "ev_ebit"))],
         ["Papéis", brl(idx.n, 0)]
       ], "A carteira teórica da B3 de " + dataBR(idx.data) + " lida como uma empresa só: valor de mercado " +
          "de cada papel pelo peso dele no índice, sobre a soma dos lucros, patrimônios e EBIT de 12 meses. " +
-         "Quem teve prejuízo entra com o lucro negativo. É a carteira do índice, não a do fundo no dia.");
+         "Quem teve prejuízo entra com o lucro negativo. É a carteira do índice, não a do fundo no dia. " +
+         (x.distribui === false ? "O DY é o que as empresas pagam ao fundo; este ETF não repassa, reinveste."
+          : x.distribui === true ? "O DY é o que as empresas pagam ao fundo; o que o ETF repassou está no painel Fundo." : ""));
     }
     h += '<div class="paineis">' + tabRet + (mult || "") + fundo + '</div>';
 
@@ -586,7 +604,7 @@
   var COLUNAS = [
     ["ticker", "Ticker", "esq"], ["nome", "Nome", "esq"], ["cat", "Categoria", "esq"], ["preco", "Preço"],
     ["m1", "1 mês"], ["ano", "No ano"], ["m12", "12 meses"], ["vol", "Volat. 12m"],
-    ["p_l", "P/L*"], ["dy", "DY*"], ["pl", "Patrimônio"], ["volume", "Volume"]
+    ["p_l", "P/L índice"], ["dy_etf", "Rend. 12m"], ["pl", "Patrimônio"], ["volume", "Volume"]
   ];
   function criarFiltros() {
     var q = new URLSearchParams(location.search);
@@ -602,8 +620,10 @@
         { nome: "Carteira do índice", nota: "Só os ETFs de ações que seguem um índice da B3 com carteira publicada.",
           campos: [
           { k: "p_l", nome: "P/L", unid: "×" }, { k: "p_vp", nome: "P/VP", unid: "×" },
-          { k: "dy", nome: "Dividend yield", unid: "%" }, { k: "roe", nome: "ROE", unid: "%" },
+          { k: "dy", nome: "DY das ações", unid: "%" }, { k: "roe", nome: "ROE", unid: "%" },
           { k: "ev_ebit", nome: "EV/EBIT", unid: "×" }] },
+        { nome: "Rendimento do ETF", nota: "O que o próprio ETF distribuiu nos últimos 12 meses, pela B3. Quem não distribui fica fora.",
+          campos: [{ k: "dy_etf", nome: "Rendimento 12m", unid: "%" }] },
         { nome: "Tamanho e risco", campos: [
           { k: "pl", nome: "Patrimônio líquido", unid: "mi", mult: 1e6 },
           { k: "volume", nome: "Volume no pregão", unid: "mi", mult: 1e6 },
@@ -657,14 +677,15 @@
     $("lista-conta").textContent = (linhas.length === LISTA.length
       ? LISTA.length + " ETFs · clique no título de uma coluna para ordenar"
       : linhas.length + " de " + LISTA.length + " ETFs passam no filtro") +
-      " · * da carteira do índice, nos ETFs de ações que seguem um índice da B3";
+      " · P/L índice: da carteira do índice da B3 que o ETF segue · Rend. 12m: o que o ETF distribuiu em 12 meses";
     $("corpo").innerHTML = linhas.map(function (x) {
       var o = x.ord;
       return '<tr data-t="' + x.ticker + '"><td><a class="lk" href="?t=' + encodeURIComponent(x.ticker) + '">' +
         x.ticker + '</a></td><td class="esq nome" title="' + esc(o.nome) + '">' + esc(o.nome) + '</td>' +
         '<td class="esq">' + esc(nomeCat(x.categoria)) + (x.indice ? ' <span class="na">· ' + esc(x.indice) + '</span>' : "") + '</td>' +
         '<td>' + num(x.preco) + '</td><td>' + pct(o.m1) + '</td><td>' + pct(o.ano) + '</td><td>' + pct(o.m12) + '</td>' +
-        '<td>' + num(o.vol, 1, "%") + '</td><td>' + num(o.p_l, 2) + '</td><td>' + num(o.dy, 2, "%") + '</td>' +
+        '<td>' + num(o.vol, 1, "%") + '</td><td>' + num(o.p_l, 2) + '</td><td>' +
+        (x.distribui === false ? '<span class="na" title="Não distribui: os proventos ficam no fundo">não distribui</span>' : num(o.dy_etf, 2, "%")) + '</td>' +
         '<td>' + grande(o.pl) + '</td><td>' + grande(o.volume) + '</td></tr>';
     }).join("") || '<tr><td colspan="12" class="carregando">Nenhum ETF passa nesses filtros.</td></tr>';
   }
@@ -714,7 +735,8 @@
       x.ord = { ticker: t, nome: curto(x), cat: nomeCat(x.categoria), preco: x.preco, m1: r.m1, ano: r.ano,
                 m12: r.m12, m36: r.m36, vol: x.vol_12m, pl: x.pl, volume: x.volume,
                 pct_cdi_12m: r.m12 !== null && r.m12 !== undefined && cdi12 ? r.m12 / cdi12 * 100 : null,
-                p_l: m.p_l, p_vp: m.p_vp, dy: m.dy, roe: m.roe, ev_ebit: m.ev_ebit };
+                p_l: m.p_l, p_vp: m.p_vp, dy: m.dy, roe: m.roe, ev_ebit: m.ev_ebit,
+                dy_etf: x.distribui ? x.dy_12m : null };
       x.busca = (t + " " + (x.nome || "") + " " + (x.nome_cvm || "") + " " + (x.gestor || "") + " " +
                  (x.indice || "") + " " + (x.indice ? BASE.indices[x.indice].nome : "") + " " + nomeCat(x.categoria)).toUpperCase();
       LISTA.push(x);
@@ -733,7 +755,8 @@
       "<br><br><b>Múltiplos da carteira</b> (" + nIdx + " ETFs): a carteira teórica do dia do índice da B3 que o fundo segue, " +
       "com o P/L, o P/VP, o DY e o EV/EBIT de cada ação da nossa base, somados como uma empresa só. Saem só quando o " +
       "nome do fundo diz o índice da B3; carteira de índice de outra provedora (MSCI, Morningstar, MarketVector…) não " +
-      "é publicada. <b>Retorno</b> só da cotação. <b>Volatilidade</b>: desvio dos retornos diários de 12 meses, anualizado." +
+      "é publicada. <b>Rendimento</b>: o que o ETF distribuiu nos últimos 12 meses, do cadastro de proventos da B3 " +
+      "(a maioria não distribui e reinveste). <b>Retorno</b> da cotação; nos que distribuem, a ficha mostra também com o rendimento. <b>Volatilidade</b>: desvio dos retornos diários de 12 meses, anualizado." +
       "<br><br>Conteúdo educacional, não é recomendação de investimento.";
     criarFiltros();
     montarFiltros();
