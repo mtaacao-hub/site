@@ -857,6 +857,10 @@
       else if (p.classe === "FI")
         nota = '<div class="mini">' + fmtCnpj(p.ticker) +
                (p.cotaData ? " · cota de " + dmy(p.cotaData) : " · sem cota recente") + "</div>" +
+               // fundo que parou de mandar informe: um ano com a ultima cota, depois sai da base
+               (p.fundo && p.fundo.encerrado ? '<div class="mini alerta">sem informe à CVM desde ' +
+                 dmy(p.fundo.encerrado) + ": fundo encerrado, incorporado ou em liquidação — vale a última " +
+                 "cota; lance o resgate ou a troca pelo valor que você recebeu</div>" : "") +
                (p.fundo && p.fundo.saltos ? '<div class="mini">a cota variou mais de 50% num mês (' +
                  p.fundo.saltos.slice(-3).map(function (m) { return m.slice(5) + "/" + m.slice(0, 4); }).join(", ") +
                  ") — confira no extrato</div>" : "");

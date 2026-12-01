@@ -272,6 +272,12 @@
 
     var h = '<h1>' + esc(f.nome) + (TIPO[f.tipo] ? '<span class="etiqueta">' + TIPO[f.tipo] + "</span>" : "") + "</h1>" +
       '<p class="sub">' + esc([fmtCnpj(k), f.classe, f.gestor].filter(Boolean).join(" · ")) + "</p>";
+    // fundo que parou de mandar informe: fica um ano na base com a ultima cota
+    if (f.encerrado)
+      h += '<div class="nota"><b style="color:var(--vermelho)">Sem informe à CVM desde ' +
+        f.encerrado.slice(8, 10) + "/" + f.encerrado.slice(5, 7) + "/" + f.encerrado.slice(0, 4) +
+        "</b>: o fundo foi encerrado, incorporado por outro ou está em liquidação. A cota e o histórico " +
+        "abaixo vão até essa data; o fundo sai desta base um ano depois.</div>";
     if (f.tipo === "master")
       h += '<div class="nota">Fundo <b>master</b>: ninguém aplica nele direto — quem investe entra por um ' +
         "dos fundos que compram as cotas dele (lista abaixo). A cota do master vem <b>antes</b> das taxas desses fundos.</div>";
@@ -291,7 +297,8 @@
       (ex.dias_pagamento !== undefined && ex.dias_pagamento !== ex.dias_conversao ? " (paga em D+" + brl(ex.dias_pagamento, 0) + ")" : "") : "—";
     h += '<dl class="resumo">' +
       cartao("Cota", a ? brl(a[1], 6) : "—", a ? "de " + dmy(a[0]) : "") +
-      cartao("Patrimônio", reais(f.pl), "fim de " + mesExtenso(B.mesFechado)) +
+      cartao("Patrimônio", reais(f.pl), f.encerrado ? "último informe, " + mesExtenso(f.encerrado.slice(0, 7))
+                                                    : "fim de " + mesExtenso(B.mesFechado)) +
       cartao("Cotistas", brl(f.cotistas, 0) || "—", "") +
       cartao("Taxa de administração", taxa, ex.data ? "extrato de " + dmy(ex.data) : "sem extrato recente") +
       cartao("Taxa de performance", perf, "") +
