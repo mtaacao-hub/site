@@ -338,8 +338,10 @@
     }
     return p.length ? p : null;
   }
-  // provento na base de hoje, [[data, R$]]: data-ex na acao, data-com no FII,
-  // dia do pagamento no Tesouro (cupom e parcela do Educa+/Renda+)
+  // provento na base de hoje, [[data, R$, data-com?]]: data-ex na acao;
+  // data-com no RENDIMENTO e na AMORTIZACAO (FII e, desde 01/12/2026, ETF que
+  // distribui -- decidido pelo tipo, como na carteira); dia do pagamento no
+  // Tesouro (cupom e parcela do Educa+/Renda+)
   function proventosAtivo(a) {
     var out = [];
     if (a.tipo === "TD") {
@@ -349,26 +351,25 @@
       ((B.prov && B.prov[a.id]) || []).forEach(function (x) {
         // SUBSCRICAO e preco do direito de subscrever, nao dinheiro recebido
         if (/SUBSCRI/i.test(x[2] || "")) return;
-        out.push([x[0], x[1] / fatorAte(a.id, x[0])]);
+        out.push([x[0], x[1] / fatorAte(a.id, x[0]), /RENDIMENTO|AMORTIZA/i.test(x[2] || "")]);
       });
     }
     return out.sort(porData);
   }
   // nivel = produto de (preco + provento do intervalo) / preco anterior. O
   // provento cai no intervalo em que o preco fica "ex": na acao e no Tesouro,
-  // data em (anterior, ponto]; no FII a data-com ainda e "com", entao
+  // data em (anterior, ponto]; na data-com o preco ainda e "com", entao
   // [anterior, ponto)
   function nivelAtivo(a) {
     var p = precosAtivo(a);
     if (!p) return null;
     var pv = EST.reinvestir ? proventosAtivo(a) : [], j = 0;
-    var fii = a.tipo === "A" && B.dados[a.id] && B.dados[a.id].rotulo === "FII";
-    function antes(dp, d) { return fii ? dp < d : dp <= d; }
-    while (j < pv.length && antes(pv[j][0], p[0][0])) j++;
+    function antes(x, d) { return x[2] ? x[0] < d : x[0] <= d; }
+    while (j < pv.length && antes(pv[j], p[0][0])) j++;
     var out = [[p[0][0], 1]];
     for (var i = 1; i < p.length; i++) {
       var div = 0;
-      while (j < pv.length && antes(pv[j][0], p[i][0])) { div += pv[j][1]; j++; }
+      while (j < pv.length && antes(pv[j], p[i][0])) { div += pv[j][1]; j++; }
       out.push([p[i][0], out[i - 1][1] * (p[i][1] + div) / p[i - 1][1]]);
     }
     return out;
