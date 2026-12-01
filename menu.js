@@ -20,6 +20,7 @@
   var ITENS = [
     ["acoes.html", "Ações"],
     ["fiis.html", "FIIs"],
+    ["etfs.html", "ETFs"],
     ["opcoes.html", "Opções"],
     ["fundos.html", "Fundos"],
     ["bolsa.html", "Bolsa"],
