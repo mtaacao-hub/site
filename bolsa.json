@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-11-30T21:31:49",
+ "gerado_em": "2026-12-01T11:08:21",
  "metodo": {
   "pl": "soma do valor de mercado / soma do lucro do controlador",
   "pl_mediana": "mediana dos P/L positivos, empresa a empresa",
@@ -1503,14 +1503,14 @@
   }
  },
  "atual": {
-  "data": "2026-11-27",
+  "data": "2026-11-30",
   "mercado": {
-   "pl": 11.59,
-   "pl_mediana": 8.65,
-   "pl_lucrativas": 9.27,
+   "pl": 11.69,
+   "pl_mediana": 8.68,
+   "pl_lucrativas": 9.35,
    "n": 291,
    "n_prejuizo": 77,
-   "valor_mercado": 5158433087970.0,
+   "valor_mercado": 5201739349445.0,
    "lucro": 445005677789.0,
    "semanal": {
     "pl": {
@@ -1546,14 +1546,14 @@
    }
   },
   "ibov": {
-   "pl": 9.84,
-   "pl_mediana": 9.87,
-   "pl_lucrativas": 9.41,
+   "pl": 9.93,
+   "pl_mediana": 10.12,
+   "pl_lucrativas": 9.49,
    "n": 74,
    "n_prejuizo": 9,
-   "valor_mercado": 4421230899814.0,
+   "valor_mercado": 4462031881404.0,
    "lucro": 449128570258.0,
-   "pl_ponderado_indice": 10.23,
+   "pl_ponderado_indice": 10.33,
    "semanal": {
     "pl": {
      "fechamento": 9.87,
