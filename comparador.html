@@ -264,7 +264,7 @@
   // o nome leva a ficha do papel; ETF e Tesouro nao tem ficha
   function linkFicha(a) {
     var d = B.dados[a.id], url = a.tipo === "FI" ? "fundos.html?c=" + encodeURIComponent(a.id) :
-      a.tipo === "A" && d && d.rotulo !== "ETF" ? (d.rotulo === "FII" ? "fiis.html?t=" : "acoes.html?t=") +
+      a.tipo === "A" && d && !d.semFicha ? (d.rotulo === "FII" ? "fiis.html?t=" : "acoes.html?t=") +
       encodeURIComponent(a.id) : null;
     return url ? '<a class="lk" href="' + url + '">' + esc(nomeAtivo(a)) + "</a>" : esc(nomeAtivo(a));
   }
@@ -686,21 +686,21 @@
     }).join("");
   }
   function tabelaAnual(todos, meses, ret) {
-    var anos = {}, ordem = [], cortado = false;
+    var anos = {}, ordem = [], cortado = {};
     meses.slice(1).forEach(function (m) {
       var a = m.slice(0, 4);
       if (!anos[a]) { anos[a] = []; ordem.push(a); }
       anos[a].push(m);
     });
-    var ateIpca = B.bench.ipca && B.bench.ipca.ate;
     function acumulado(s, lista) {
-      var f = 1;
+      var f = 1, ate = s.idx && B.bench[s.k] && B.bench[s.k].ate && B.bench[s.k].ate.slice(0, 7);
       for (var i = 0; i < lista.length; i++) {
         var r = ret(s, lista[i]);
         if (r === null || r === undefined) {
-          // o IPCA do ultimo mes ainda nao saiu: para no ultimo disponivel
-          if (s.k === "ipca" && ateIpca && lista[i] > ateIpca && i > 0) {
-            cortado = true; return { v: (f - 1) * 100, c: true }; }
+          // o indice do ultimo mes ainda nao saiu (IPCA do mes anterior; no
+          // dia 1o, o CDI e o Ibov do mes que comeca): para no ultimo disponivel
+          if (ate && lista[i] > ate && i > 0) {
+            cortado[s.nome] = ate; return { v: (f - 1) * 100, c: true }; }
           return null;
         }
         f *= 1 + r;
@@ -725,8 +725,9 @@
         if (v && v.c) v = v.v;
         return cel(v === null ? null : (Math.pow(1 + v / 100, 1 / nAnos) - 1) * 100); }).join("") + "</tr>" : "") +
       "</tfoot></table></div>" +
-      (cortado ? '<p class="mini" style="margin:6px 0 0">* IPCA até ' + mesExtenso(ateIpca) +
-        "; o do mês seguinte ainda não foi divulgado.</p>" : "");
+      (Object.keys(cortado).length ? '<p class="mini" style="margin:6px 0 0">* ' +
+        Object.keys(cortado).map(function (n) { return esc(n) + " até " + mesExtenso(cortado[n]); }).join(", ") +
+        "; o mês seguinte ainda não tem dado.</p>" : "");
   }
   // oscilacao e pior momento: a mesma janela, mes a mes. Sem o mes corrente,
   // que e parcial e distorce a volatilidade.
@@ -815,7 +816,9 @@
       Object.keys(b.etfs || {}).forEach(function (t) {
         if (B.dados[t]) return;
         var x = b.etfs[t];
-        B.dados[t] = { nome: x.nome, preco: x.preco, volume: x.volume, rotulo: "ETF" };
+        // o BDI 14 traz tambem Fiagro, FI-Infra e FIP-IE (`tipo` desde 01/12/2026)
+        B.dados[t] = { nome: x.nome, preco: x.preco, volume: x.volume, semFicha: true,
+                       rotulo: { etf: "ETF", fiagro: "Fiagro", "fi-infra": "FI-Infra", fip: "FIP-IE", outro: "Fundo" }[x.tipo] || "ETF" };
       });
       Object.keys(b.fiis || {}).forEach(function (t) {
         if (B.dados[t]) return;
