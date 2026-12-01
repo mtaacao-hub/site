@@ -270,119 +270,186 @@
     return url ? '<a class="lk" href="' + url + '">' + esc(nomeAtivo(a)) + "</a>" : esc(nomeAtivo(a));
   }
 
-  // ---------- preco de fim de mes de cada ativo, na base de hoje ----------
-  // {mes: preco}; o mes corrente leva a ultima cotacao conhecida
-  function precosMensais(a) {
-    var p = {};
+  // ---------- series em NIVEL (semanal; diario no ultimo ano) ----------
+  // Cada ativo e cada indice vira [[AAAA-MM-DD, nivel]] em ordem de data: o
+  // valor de 1 real aplicado no primeiro ponto, com os proventos reinvestidos
+  // quando EST.reinvestir. O grafico e as tabelas saem dos MESMOS pontos,
+  // lidos numa grade comum (gradeDatas): o ultimo dia util de cada semana e de
+  // cada mes e, nos ultimos DIAS_DIARIO dias, todo dia util. Fonte com menos
+  // pontos que a grade (fundo: fim de mes) e interpolada entre os pontos dela.
+  var DIAS_DIARIO = 380;
+  // quanto um ponto vale depois da ultima data da serie (fim de semana,
+  // feriado, fundo que a CVM publica com atraso); alem disso, sem dado
+  var SEGURA = { A: 12, TD: 12, FI: 45, cdi: 7, ipca: 7, ibov: 12, sp500: 12, sp500_brl: 12 };
+
+  function fimDoMes(k) {
+    var d = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).toISOString().slice(0, 10);
+    return d > HOJE ? HOJE : d;
+  }
+  function diasEntre(a, b) { return (Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5; }
+  function porData(x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; }
+
+  // preco de cada ativo na base de hoje, [[data, preco]] em ordem
+  function precosAtivo(a) {
+    var p = [];
     if (a.tipo === "A") {
       var h = B.hist && B.hist[a.id], d = B.dados[a.id];
       if (!h) return null;
-      h.forEach(function (x) { p[x[0].slice(0, 7)] = x[1] / fatorAte(a.id, x[0]); });
-      if (d && d.preco) p[MES_ATUAL] = d.preco;
+      h.forEach(function (x) { if (x[1] > 0) p.push([x[0], x[1] / fatorAte(a.id, x[0])]); });
+      if (d && d.preco && d.data && (!p.length || d.data > p[p.length - 1][0])) p.push([d.data, d.preco]);
     } else if (a.tipo === "TD") {
       var t = B.tesouro && B.tesouro[a.id];
       if (!t) return null;
-      t.mensal.forEach(function (x) { p[x[0]] = x[1]; });
-      if (t.vivo) p[MES_ATUAL] = t.pu_venda;
+      var hd = B.tdHist && B.tdHist[a.id];
+      if (hd) hd.forEach(function (x) { p.push([x[0], x[1]]); });
+      else t.mensal.forEach(function (x) { p.push([fimDoMes(x[0]), x[1]]); });   // sem o historico: o mensal
+      if (t.vivo && t.data && t.pu_venda && (!p.length || t.data > p[p.length - 1][0])) p.push([t.data, t.pu_venda]);
     } else {
       var lote = B.lotes[a.id.slice(0, 3)], s = lote && lote[a.id];
       if (!s) return null;
       var k = s[0];
-      s[1].forEach(function (v) { if (v) p[k] = v; k = mesMais(k, 1); });
+      s[1].forEach(function (v) { if (v) p.push([fimDoMes(k), v]); k = mesMais(k, 1); });
+      // a cota do atual.json fica no lugar do fim do mes dela (mes corrente parcial)
       var ca = B.fundosAtual && B.fundosAtual[a.id];
-      if (ca) p[ca[0].slice(0, 7)] = ca[1];
-      // como acao e Tesouro: a ultima cota vale para o mes corrente ate a
-      // primeira cota dele sair (a CVM publica com dias de atraso; no dia 1o o
-      // mes sem cota cortava a janela inteira). So a partir do mes anterior:
-      // fundo encerrado nao ganha preco de hoje.
-      var ult = Object.keys(p).sort().pop();
-      if (ult && ult === mesMais(MES_ATUAL, -1)) p[MES_ATUAL] = p[ult];
-    }
-    return p;
-  }
-  // provento por mes (data-ex; FII pela data-com), na base de hoje
-  function proventosMensais(a) {
-    var out = {};
-    if (a.tipo === "TD") {
-      // parcela do Educa+/Renda+ e cupom dos com juros, no mes do pagamento
-      var t = B.tesouro && B.tesouro[a.id];
-      ((t && t.fluxos) || []).forEach(function (f) {
-        var k = f[0].slice(0, 7);
-        out[k] = (out[k] || 0) + f[1];
-      });
-      return out;
-    }
-    if (a.tipo !== "A") return out;
-    ((B.prov && B.prov[a.id]) || []).forEach(function (x) {
-      // SUBSCRICAO e preco do direito de subscrever, nao dinheiro recebido
-      if (/SUBSCRI/i.test(x[2] || "")) return;
-      var k = x[0].slice(0, 7);
-      out[k] = (out[k] || 0) + x[1] / fatorAte(a.id, x[0]);
-    });
-    return out;
-  }
-  // retorno de cada mes: (preco + provento do mes) / preco do mes anterior.
-  // Sem reinvestimento, so preco. Mes sem preco = null (a cadeia quebra ali)
-  function retornosMensais(a) {
-    var p = precosMensais(a);
-    if (!p) return null;
-    var ks = Object.keys(p).sort();
-    if (!ks.length) return null;
-    var pv = EST.reinvestir ? proventosMensais(a) : {}, r = {};
-    mesesEntre(ks[0], MES_ATUAL).forEach(function (m, i, lista) {
-      if (i === 0) return;
-      var p0 = p[lista[i - 1]], p1 = p[m];
-      r[m] = p0 > 0 && p1 > 0 ? (p1 + (pv[m] || 0)) / p0 - 1 : null;
-    });
-    return { r: r, ini: ks[0] };
-  }
-
-  // Retorno do indice no mes, com ESTIMATIVA onde o dado ainda nao saiu
-  // (indiceEstimado diz quando; a tabela marca com asterisco):
-  //   IPCA  -- mes sem IPCA divulgado: a mediana do Focus (ipca.focus, gravada
-  //            pelo extrair_benchmarks)
-  //   CDI   -- do ultimo CDI publicado ate ontem: a ultima taxa diaria (so muda
-  //            em reuniao do Copom) pelos dias uteis que faltam. O CDI do dia
-  //            rende do dia para o seguinte, entao vai ate ontem, como a cota
-  //            de hoje
-  function mapaIndice(s) {
-    if (!s._mapa) {
-      s._mapa = {}; s._est = {};
-      s.mensal.forEach(function (x) { s._mapa[x[0]] = x[1] / 100; });
-      (s.focus || []).forEach(function (x) {
-        if (s._mapa[x[0]] === undefined) { s._mapa[x[0]] = x[1] / 100; s._est[x[0]] = true; }
-      });
-      var d = s.diario;
-      if (d && d.length && s.ate) {
-        var taxa = 1 + d[d.length - 1][1] / 100, dia = new Date(s.ate + "T12:00:00Z"), dias = {};
-        while (true) {
-          dia.setUTCDate(dia.getUTCDate() + 1);
-          var iso = dia.toISOString().slice(0, 10);
-          if (iso >= HOJE) break;
-          if (diaUtil(iso)) dias[iso.slice(0, 7)] = (dias[iso.slice(0, 7)] || 0) + 1;
-        }
-        mesesEntre(s.ate.slice(0, 7), MES_ATUAL).forEach(function (m) {
-          var base = s._mapa[m] === undefined ? 1 : 1 + s._mapa[m], n = dias[m] || 0;
-          if (m === s.ate.slice(0, 7) && !n) return;     // o mes do ultimo CDI ja esta completo
-          s._mapa[m] = base * Math.pow(taxa, n) - 1;
-          if (n) s._est[m] = true;                      // dia 1o: nada rendeu ainda, nao e estimativa
-        });
-        s._taxa = (Math.pow(taxa, 252) - 1) * 100;
+      if (ca) {
+        while (p.length && p[p.length - 1][0].slice(0, 7) >= ca[0].slice(0, 7)) p.pop();
+        if (!p.length || ca[0] > p[p.length - 1][0]) p.push([ca[0], ca[1]]);
       }
     }
-    return s;
+    return p.length ? p : null;
   }
-  function retornoIndice(k, mes) {
+  // provento na base de hoje, [[data, R$]]: data-ex na acao, data-com no FII,
+  // dia do pagamento no Tesouro (cupom e parcela do Educa+/Renda+)
+  function proventosAtivo(a) {
+    var out = [];
+    if (a.tipo === "TD") {
+      var t = B.tesouro && B.tesouro[a.id];
+      ((t && t.fluxos) || []).forEach(function (f) { out.push([f[0], f[1]]); });
+    } else if (a.tipo === "A") {
+      ((B.prov && B.prov[a.id]) || []).forEach(function (x) {
+        // SUBSCRICAO e preco do direito de subscrever, nao dinheiro recebido
+        if (/SUBSCRI/i.test(x[2] || "")) return;
+        out.push([x[0], x[1] / fatorAte(a.id, x[0])]);
+      });
+    }
+    return out.sort(porData);
+  }
+  // nivel = produto de (preco + provento do intervalo) / preco anterior. O
+  // provento cai no intervalo em que o preco fica "ex": na acao e no Tesouro,
+  // data em (anterior, ponto]; no FII a data-com ainda e "com", entao
+  // [anterior, ponto)
+  function nivelAtivo(a) {
+    var p = precosAtivo(a);
+    if (!p) return null;
+    var pv = EST.reinvestir ? proventosAtivo(a) : [], j = 0;
+    var fii = a.tipo === "A" && B.dados[a.id] && B.dados[a.id].rotulo === "FII";
+    function antes(dp, d) { return fii ? dp < d : dp <= d; }
+    while (j < pv.length && antes(pv[j][0], p[0][0])) j++;
+    var out = [[p[0][0], 1]];
+    for (var i = 1; i < p.length; i++) {
+      var div = 0;
+      while (j < pv.length && antes(pv[j][0], p[i][0])) { div += pv[j][1]; j++; }
+      out.push([p[i][0], out[i - 1][1] * (p[i][1] + div) / p[i - 1][1]]);
+    }
+    return out;
+  }
+
+  // ---------- indices em nivel ----------
+  // CDI: produto das taxas diarias ate o dia, inclusive (o ano fecha no CDI
+  // oficial do ano). Do ultimo CDI publicado ate ontem, a ultima taxa (so muda
+  // em reuniao do Copom): ESTIMATIVA. Sem `diario` (arquivo antigo), o mensal.
+  // IPCA+X: o IPCA do mes (com a mediana do Focus nos meses ainda sem IPCA,
+  // ESTIMATIVA) vezes (1+X)^(1/12), distribuido por igual pelos dias uteis do
+  // mes, ate ontem. Ibov e S&P: os `niveis` do benchmarks.json.
+  // Devolve { n: [[data, nivel]], est: data depois da qual e estimativa }.
+  var CACHE_IDX = {};
+  function nivelIndice(k) {
     var s = B.bench && B.bench[k];
     if (!s) return null;
-    var r = mapaIndice(s)._mapa[mes];
-    if (r === undefined) return null;
-    return k === "ipca" ? (1 + r) * Math.pow(1 + EST.x / 100, 1 / 12) - 1 : r;
+    var chave = k + (k === "ipca" ? ":" + EST.x : "");
+    if (CACHE_IDX[chave]) return CACHE_IDX[chave];
+    var out = [], f = 1, est = null;
+    if (k === "cdi" && s.diario && s.diario.length) {
+      out.push([fimDoMes(mesMais(s.diario[0][0].slice(0, 7), -1)), 1]);
+      s.diario.forEach(function (x) { f *= 1 + x[1] / 100; out.push([x[0], f]); });
+      var taxa = 1 + s.diario[s.diario.length - 1][1] / 100;
+      est = s.diario[s.diario.length - 1][0];
+      calendario().forEach(function (d) { if (d > est && d < HOJE) { f *= taxa; out.push([d, f]); } });
+      s._taxa = (Math.pow(taxa, 252) - 1) * 100;
+    } else if (k === "ipca") {
+      var mapa = {}, x = Math.pow(1 + EST.x / 100, 1 / 12);
+      s.mensal.forEach(function (m) { mapa[m[0]] = m[1]; });
+      (s.focus || []).forEach(function (m) { if (mapa[m[0]] === undefined) mapa[m[0]] = m[1]; });
+      est = fimDoMes(s.ate);
+      var porMes = {};
+      calendario().forEach(function (d) { (porMes[d.slice(0, 7)] = porMes[d.slice(0, 7)] || []).push(d); });
+      var meses = Object.keys(mapa).sort();
+      out.push([fimDoMes(mesMais(meses[0], -1)), 1]);
+      for (var i = 0; i < meses.length; i++) {
+        var dias = porMes[meses[i]] || [];
+        if (!dias.length) continue;
+        // o mes inteiro rende pro rata pelos dias uteis dele; no mes corrente,
+        // so os dias que ja passaram
+        var diario = Math.pow((1 + mapa[meses[i]] / 100) * x, 1 / dias.length);
+        for (var j = 0; j < dias.length && dias[j] < HOJE; j++) { f *= diario; out.push([dias[j], f]); }
+        if (i + 1 < meses.length && meses[i + 1] !== mesMais(meses[i], 1)) break;   // buraco: para
+      }
+    } else if (s.niveis && s.niveis.length) {
+      out = s.niveis;
+    } else {
+      // arquivo sem `niveis`: o fim de cada mes
+      s.mensal.forEach(function (m, i) {
+        if (!i) out.push([fimDoMes(mesMais(m[0], -1)), 1]);
+        f *= 1 + m[1] / 100; out.push([fimDoMes(m[0]), f]);
+      });
+    }
+    return (CACHE_IDX[chave] = { n: out, est: est });
   }
-  function indiceEstimado(k, mes) {
-    var s = B.bench && B.bench[k];
-    return !!(s && mapaIndice(s)._est[mes]);
+
+  // dias uteis (dia de semana fora dos feriados nacionais) de 1999-12 ate hoje
+  var CAL = null;
+  function calendario() {
+    if (CAL) return CAL;
+    CAL = [];
+    for (var t = Date.UTC(1999, 11, 1); ; t += 864e5) {
+      var d = new Date(t).toISOString().slice(0, 10);
+      if (d > HOJE) break;
+      if (diaUtil(d)) CAL.push(d);
+    }
+    return CAL;
   }
+  // a grade: ultimo dia util de cada semana e de cada mes; todo dia util nos
+  // ultimos DIAS_DIARIO dias
+  var GRADE = null;
+  function gradeDatas() {
+    if (GRADE) return GRADE;
+    var c = calendario(), corte = new Date(Date.parse(HOJE + "T12:00:00Z") - DIAS_DIARIO * 864e5)
+      .toISOString().slice(0, 10);
+    function semana(d) { return Math.floor((Date.parse(d + "T12:00:00Z") / 864e5 + 3) / 7); }
+    GRADE = c.filter(function (d, i) {
+      var p = c[i + 1];
+      return d >= corte || !p || p.slice(0, 7) !== d.slice(0, 7) || semana(p) !== semana(d);
+    });
+    return GRADE;
+  }
+  // valor da serie em cada data da grade: o ultimo ponto ate a data (preco
+  // de fechamento conhecido) ou, com `liga`, interpolado (geometrico) entre os
+  // pontos -- so no fundo, que tem um ponto por mes: interpolar a acao semanal
+  // levava a queda de 02/01/2023 para o fim de 2022. Depois do ultimo ponto, o
+  // ultimo por `segura` dias; antes do primeiro, null
+  function naGrade(n, grade, segura, liga) {
+    var out = new Array(grade.length), j = 0;
+    for (var i = 0; i < grade.length; i++) {
+      var g = grade[i];
+      while (j + 1 < n.length && n[j + 1][0] <= g) j++;
+      if (!n.length || g < n[0][0]) { out[i] = null; continue; }
+      var a = n[j], b = n[j + 1];
+      if (a[0] === g || !b || !liga) out[i] = !b && diasEntre(a[0], g) > segura ? null : a[1];
+      else out[i] = a[1] * Math.pow(b[1] / a[1], diasEntre(a[0], g) / diasEntre(a[0], b[0]));
+    }
+    return out;
+  }
+
   // dia util: dia de semana fora dos feriados nacionais (o mesmo calendario
   // da renda fixa da carteira)
   var FERIADOS = {};
@@ -578,36 +645,58 @@
       return Promise.all(EST.ativos.filter(function (a) { return a.tipo === "FI"; })
         .map(function (a) { return carregarLote(a.id); }));
     }) : Promise.resolve();
+    // PU semanal/diario do Tesouro (~1,2 MB): so quando entra um titulo; sem
+    // ele, o grafico do titulo fica no fim de mes do tesouro.json
+    if (EST.ativos.some(function (a) { return a.tipo === "TD"; })) {
+      if (!B.pedidoTd) B.pedidoTd = json("tesouro-historico.json").then(function (r) {
+        B.tdHist = (r && r.titulos) || {}; });
+      espera = Promise.all([espera, B.pedidoTd]);
+    }
     espera.then(function () { desenharFichas(); desenhar(); });
   }
 
   function desenhar() {
     var el = $("resultado");
     if (!B.bench) { el.innerHTML = '<div class="vazio">Não consegui carregar os índices.</div>'; return; }
+    CACHE_IDX = {};
     var series = [], semDado = [];
     EST.ativos.forEach(function (a) {
-      var r = retornosMensais(a);
-      if (r) series.push({ k: "a" + EST.slots[chaveAtivo(a)], nome: nomeAtivo(a), a: a, r: r.r, ini: r.ini });
+      var n = nivelAtivo(a);
+      if (n && n.length > 1) series.push({ k: "a" + EST.slots[chaveAtivo(a)], nome: nomeAtivo(a), a: a, n: n,
+                                            segura: SEGURA[a.tipo] });
       else semDado.push(nomeAtivo(a));
     });
     var indices = INDICES.filter(function (s) { return EST.on[s.k]; });
-    // janela: do ultimo inicio entre os ativos ate hoje, so o trecho continuo
-    // final de TODOS (mes sem dado num deles quebra a comparacao ali). Sem
-    // ativo, os indices desde 2000.
-    var ini = series.length ? series.map(function (s) { return s.ini; }).sort().pop() : "2005-12";
-    var meses = mesesEntre(ini, MES_ATUAL);
-    var corte = 0;
-    meses.forEach(function (m, i) {
-      if (i > 0 && series.some(function (s) { return s.r[m] === null || s.r[m] === undefined; })) corte = i;
-    });
-    meses = meses.slice(corte);
-    var n = { "12": 12, "36": 36, "60": 60, "120": 120 }[EST.periodo];
-    if (n && meses.length > n + 1) meses = meses.slice(meses.length - n - 1);
-
     var todos = series.concat(indices.map(function (s) {
-      return { k: s.k, nome: s.k === "ipca" ? "IPCA+" + brl(EST.x, EST.x % 1 ? 1 : 0) + "%" : s.nome, idx: true };
+      var x = nivelIndice(s.k);
+      return { k: s.k, nome: s.k === "ipca" ? "IPCA+" + brl(EST.x, EST.x % 1 ? 1 : 0) + "%" : s.nome, idx: true,
+               n: x ? x.n : [], est: x && x.est, segura: SEGURA[s.k] };
     }));
-    function ret(s, m) { return s.idx ? retornoIndice(s.k, m) : s.r[m]; }
+
+    // janela: do ultimo inicio entre os ativos ate o ultimo dia em que TODOS
+    // tem dado; um buraco de mais de 120 dias num deles recomeca depois dele.
+    // Sem ativo, os indices desde 2005.
+    var grade = gradeDatas();
+    var ini = series.length ? series.map(function (s) { return s.n[0][0]; }).sort().pop() : "2005-12-30";
+    series.forEach(function (s) {
+      for (var i = 1; i < s.n.length; i++)
+        if (diasEntre(s.n[i - 1][0], s.n[i][0]) > 120 && s.n[i][0] > ini) ini = s.n[i][0];
+    });
+    var n = { "12": 12, "36": 36, "60": 60, "120": 120 }[EST.periodo];
+    if (n) {
+      var alvo = new Date(HOJE + "T12:00:00Z");
+      alvo.setUTCMonth(alvo.getUTCMonth() - n);
+      alvo = alvo.toISOString().slice(0, 10);
+      var antes = grade.filter(function (d) { return d <= alvo; }).pop();
+      if (antes && antes > ini) ini = antes;
+    }
+    var W = grade.filter(function (d) { return d >= ini; });
+    var V = {};
+    todos.forEach(function (s) { V[s.k] = naGrade(s.n, W, s.segura, !s.idx && s.a.tipo === "FI"); });
+    var fim = W.length - 1;
+    while (fim >= 0 && series.some(function (s) { return V[s.k][fim] === null; })) fim--;
+    W = W.slice(0, fim + 1);
+    todos.forEach(function (s) { V[s.k] = V[s.k].slice(0, fim + 1); });
 
     var controles = '<div class="controles">' +
       '<select id="c-periodo" aria-label="Período">' +
@@ -629,31 +718,25 @@
       ligarControles();
       return;
     }
-    if (meses.length < 3) {
+    if (W.length < 2 || diasEntre(W[0], W[W.length - 1]) < 45) {
       el.innerHTML = controles + '<div class="vazio">Pouco histórico em comum entre os ativos escolhidos ' +
-        "para comparar.</div>" + avisos(series, semDado, meses);
+        "para comparar.</div>" + avisos(series, semDado, W[0]);
       ligarControles();
       return;
     }
 
-    // acumulado a partir do fechamento do mes-base (o primeiro da janela)
+    // acumulado a partir do primeiro ponto da janela
     var ac = {};
     todos.forEach(function (s) {
-      var f = 1;
-      ac[s.k] = meses.map(function (m, i) {
-        if (i === 0) return 0;
-        var r = ret(s, m);
-        if (r === null || r === undefined || f === null) { f = null; return null; }
-        f *= 1 + r;
-        return (f - 1) * 100;
-      });
+      var v = V[s.k], base = v[0];
+      ac[s.k] = v.map(function (x) { return x === null || !base ? null : (x / base - 1) * 100; });
     });
 
     el.innerHTML = controles + '<div class="grafico"><svg class="g" id="c-svg" role="img" ' +
       'aria-label="Rentabilidade acumulada dos ativos e índices escolhidos"></svg>' +
-      '<div class="dica" id="c-dica"></div></div>' + tabelaAnual(todos, meses, ret) +
-      tabelaRisco(todos, meses, ret) + avisos(series, semDado, meses);
-    desenharGrafico(meses, ac, todos);
+      '<div class="dica" id="c-dica"></div></div>' + tabelaAnual(todos, W, V) +
+      tabelaRisco(todos, W, V) + avisos(series, semDado, W[0]);
+    desenharGrafico(W, ac, todos);
     ligarControles();
   }
   function ligarControles() {
@@ -670,33 +753,38 @@
   }
 
   // ---------- grafico (SVG a mao, igual ao da carteira) ----------
+  // eixo x no TEMPO: a grade e semanal e fica diaria no ultimo ano
   function escalaBonita(bruto) {
     var e = Math.pow(10, Math.floor(Math.log10(bruto))), f = bruto / e;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
   }
-  function desenharGrafico(meses, ac, todos) {
-    var svg = $("c-svg"), W = Math.max(300, svg.parentNode.clientWidth || 600);
-    var H = W < 500 ? 240 : 320, m = { t: 12, r: 12, b: 26, l: 50 };
+  function desenharGrafico(W, ac, todos) {
+    var svg = $("c-svg"), Wd = Math.max(300, svg.parentNode.clientWidth || 600);
+    var H = Wd < 500 ? 240 : 320, m = { t: 12, r: 12, b: 26, l: 50 };
     var vals = [0];
     todos.forEach(function (s) { ac[s.k].forEach(function (v) { if (v !== null) vals.push(v); }); });
     var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
     var passo = escalaBonita((hi - lo) / 4 || 1);
     lo = Math.floor(lo / passo) * passo; hi = Math.ceil(hi / passo) * passo;
-    var x = function (i) { return m.l + (W - m.l - m.r) * (i / (meses.length - 1)); };
+    var T = W.map(function (d) { return Date.parse(d + "T12:00:00Z"); }), t0 = T[0], t1 = T[T.length - 1];
+    var x = function (i) { return m.l + (Wd - m.l - m.r) * ((T[i] - t0) / (t1 - t0)); };
     var y = function (v) { return m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo)); };
     var g = "";
     for (var v = lo; v <= hi + 1e-9; v += passo) {
-      g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(v) + '" y2="' + y(v) +
+      g += '<line x1="' + m.l + '" x2="' + (Wd - m.r) + '" y1="' + y(v) + '" y2="' + y(v) +
         '" stroke="' + (Math.abs(v) < 1e-9 ? "#8795A6" : "#E8E3D9") + '" stroke-width="1"/>' +
         '<text x="' + (m.l - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + brl(v, 0) + "%</text>";
     }
-    var maxRot = Math.floor((W - m.l - m.r) / 52), rot = [];
-    meses.forEach(function (k, i) { if (meses.length <= 14 ? true : k.slice(5, 7) === "01") rot.push(i); });
-    var pulo = Math.ceil(rot.length / maxRot) || 1;
+    // rotulos: o primeiro ponto de cada mes (janela curta) ou de cada ano
+    var curto = diasEntre(W[0], W[W.length - 1]) <= 430, rot = [];
+    W.forEach(function (d, i) {
+      if (i && (curto ? d.slice(0, 7) !== W[i - 1].slice(0, 7) : d.slice(0, 4) !== W[i - 1].slice(0, 4))) rot.push(i);
+    });
+    var maxRot = Math.floor((Wd - m.l - m.r) / 52), pulo = Math.ceil(rot.length / maxRot) || 1;
     rot.forEach(function (i, j) {
       if (j % pulo) return;
       g += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle">' +
-        (meses.length <= 14 ? MESES_PT[+meses[i].slice(5, 7) - 1] : meses[i].slice(0, 4)) + "</text>";
+        (curto ? MESES_PT[+W[i].slice(5, 7) - 1] : W[i].slice(0, 4)) + "</text>";
     });
     // indices por baixo, ativos por cima; o primeiro ativo por ultimo
     todos.slice().reverse().forEach(function (s) {
@@ -711,16 +799,18 @@
     });
     g += '<line id="c-mira" y1="' + m.t + '" y2="' + (H - m.b) +
       '" stroke="#8795A6" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>' +
-      '<g id="c-pontos"></g><rect x="' + m.l + '" y="0" width="' + (W - m.l - m.r) + '" height="' + H +
+      '<g id="c-pontos"></g><rect x="' + m.l + '" y="0" width="' + (Wd - m.l - m.r) + '" height="' + H +
       '" fill="transparent" id="c-alvo"/>';
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("viewBox", "0 0 " + Wd + " " + H);
     svg.setAttribute("height", H);
     svg.innerHTML = g;
     var alvo = $("c-alvo"), dica = $("c-dica"), mira = $("c-mira"), pts = $("c-pontos");
     function mover(ev) {
       var b = svg.getBoundingClientRect(), px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - b.left;
-      var i = Math.round((px - m.l) / (W - m.l - m.r) * (meses.length - 1));
-      i = Math.max(0, Math.min(meses.length - 1, i));
+      var t = t0 + (px * Wd / b.width - m.l) / (Wd - m.l - m.r) * (t1 - t0);
+      var lo2 = 0, hi2 = T.length - 1;
+      while (lo2 < hi2) { var md = (lo2 + hi2) >> 1; if (T[md] < t) lo2 = md + 1; else hi2 = md; }
+      var i = lo2 > 0 && t - T[lo2 - 1] < T[lo2] - t ? lo2 - 1 : lo2;
       mira.setAttribute("x1", x(i)); mira.setAttribute("x2", x(i));
       mira.setAttribute("visibility", "visible");
       var linhas = todos.map(function (s) { return [s, ac[s.k][i]]; })
@@ -728,14 +818,14 @@
       pts.innerHTML = linhas.filter(function (l) { return l[1] !== null; }).map(function (l) {
         return '<circle cx="' + x(i) + '" cy="' + y(l[1]) + '" r="4" fill="var(--s-' + l[0].k +
           ')" stroke="#fff" stroke-width="2"/>'; }).join("");
-      dica.innerHTML = "<b>" + (i === 0 ? "Início · fim de " : "") + mesExtenso(meses[i]) + "</b>" +
+      dica.innerHTML = "<b>" + (i === 0 ? "Início · " : "") + dataBR(W[i]) + "</b>" +
         linhas.map(function (l) {
           return '<div><span class="n"><span class="amostra" style="background:var(--s-' + l[0].k +
             ')"></span>' + esc(l[0].nome) + '</span><span class="v">' +
             (l[1] === null ? "—" : (l[1] >= 0 ? "+" : "") + brl(l[1], 1) + "%") + "</span></div>";
         }).join("");
       dica.style.display = "block";
-      var dx = x(i) / W * b.width, lw = dica.offsetWidth;
+      var dx = x(i) / Wd * b.width, lw = dica.offsetWidth;
       dica.style.left = (dx + 14 + lw > b.width ? Math.max(0, dx - 14 - lw) : dx + 14) + "px";
       dica.style.top = "8px";
     }
@@ -752,43 +842,49 @@
       return '<th><span class="amostra" style="background:var(--s-' + s.k + ')"></span>' + esc(s.nome) + "</th>";
     }).join("");
   }
-  function tabelaAnual(todos, meses, ret) {
-    var anos = {}, ordem = [], cortado = {}, estimado = {};
-    meses.slice(1).forEach(function (m) {
-      var a = m.slice(0, 4);
-      if (!anos[a]) { anos[a] = []; ordem.push(a); }
-      anos[a].push(m);
-    });
-    function acumulado(s, lista) {
-      var f = 1, est = false, ult = null;
-      for (var i = 0; i < lista.length; i++) {
-        var r = ret(s, lista[i]);
-        if (r === null || r === undefined) {
-          // o indice do ultimo mes ainda nao saiu (no dia 1o, o Ibov do mes
-          // que comeca; o IPCA sem Focus): para no ultimo disponivel
-          if (s.idx && ult && i > 0) { cortado[s.nome] = ult; return { v: (f - 1) * 100, c: true }; }
-          return null;
-        }
-        f *= 1 + r;
-        ult = lista[i];
-        if (s.idx && indiceEstimado(s.k, lista[i])) {
-          est = true;
-          (estimado[s.k] = estimado[s.k] || {})[lista[i]] = true;
-        }
+  // retorno entre os indices i0 e i1 da janela. Serie que parou antes (o
+  // IPCA sem o mes seguinte) vai ate o ultimo ponto dela, marcada; indice com
+  // estimativa no trecho tambem sai marcado
+  function trecho(s, V, W, i0, i1, cortado, estimado) {
+    var v = V[s.k], a = v[i0];
+    if (a === null) return null;
+    var k = i1;
+    while (k > i0 && v[k] === null) k--;
+    if (k === i0) return null;
+    var r = (v[k] / a - 1) * 100, marca = false;
+    if (k < i1) { if (!s.idx) return null; cortado[s.nome] = W[k]; marca = true; }
+    if (s.idx && s.est) {
+      var ultimo = s.n.length ? s.n[s.n.length - 1][0] : null, ate = ultimo && ultimo < W[k] ? ultimo : W[k];
+      if (ate > s.est) {
+        marca = true;
+        var e = (estimado[s.k] = estimado[s.k] || {});
+        var mm = new Date(Date.parse(s.est + "T12:00:00Z") + 864e5).toISOString().slice(0, 7);
+        for (; mm <= ate.slice(0, 7); mm = mesMais(mm, 1)) e[mm] = true;
       }
-      return est ? { v: (f - 1) * 100, c: true } : (f - 1) * 100;
     }
+    return marca ? { v: r, c: true } : r;
+  }
+  function tabelaAnual(todos, W, V) {
+    var cortado = {}, estimado = {}, anos = [], fimAno = {};
+    W.forEach(function (d, i) {
+      var a = d.slice(0, 4);
+      if (fimAno[a] === undefined) anos.push(a);
+      fimAno[a] = i;
+    });
     function cel(v) {
       if (v && v.c) return "<td>" + sinal(v.v, 1, "%") + '<span class="mini">*</span></td>';
       return "<td>" + sinal(v, 1, "%") + "</td>";
     }
-    var corpo = ordem.slice().reverse().map(function (a) {
-      var parcial = anos[a].length < 12;
-      return "<tr><td>" + a + (parcial ? ' <span class="mini">(' + anos[a].length + " m)</span>" : "") +
-        "</td>" + todos.map(function (s) { return cel(acumulado(s, anos[a])); }).join("") + "</tr>";
+    var corpo = anos.slice().reverse().map(function (a, j) {
+      var ia = anos.indexOf(a), i0 = ia ? fimAno[anos[ia - 1]] : 0, i1 = fimAno[a];
+      if (i1 === i0) return "";
+      var meses = Math.round(diasEntre(W[i0], W[i1]) / 30.44);
+      var parcial = meses < 12;
+      return "<tr><td>" + a + (parcial ? ' <span class="mini">(' + meses + " m)</span>" : "") +
+        "</td>" + todos.map(function (s) { return cel(trecho(s, V, W, i0, i1, cortado, estimado)); }).join("") + "</tr>";
     }).join("");
-    var lista = meses.slice(1), nAnos = lista.length / 12;
-    var tot = todos.map(function (s) { return acumulado(s, lista); });
+    var nAnos = diasEntre(W[0], W[W.length - 1]) / 365.25;
+    var tot = todos.map(function (s) { return trecho(s, V, W, 0, W.length - 1, cortado, estimado); });
     return '<div class="quadro"><table><thead><tr><th>Ano</th>' + cabecalho(todos) +
       "</tr></thead><tbody>" + corpo + "</tbody><tfoot>" +
       "<tr><td>No período</td>" + tot.map(cel).join("") + "</tr>" +
@@ -818,33 +914,41 @@
         dataBR(p.focus_data) + "; o IBGE ainda não divulgou");
     }
     Object.keys(cortado).forEach(function (n) {
-      notas.push(esc(n) + " até " + mesExtenso(cortado[n]) + "; o mês seguinte ainda não tem dado");
+      notas.push(esc(n) + " até " + dataBR(cortado[n]) + "; depois disso ainda não tem dado");
     });
     return notas.length ? '<p class="mini" style="margin:6px 0 0">* ' + notas.join(". ") + ".</p>" : "";
   }
-  // oscilacao e pior momento: a mesma janela, mes a mes. Sem o mes corrente,
-  // que e parcial e distorce a volatilidade.
-  function tabelaRisco(todos, meses, ret) {
-    var lista = meses.slice(1).filter(function (m) { return m < MES_ATUAL; });
-    if (lista.length < 12) return "";
+  // oscilacao: retorno MENSAL (fim de mes a fim de mes da grade), sem o mes
+  // corrente, que e parcial, e sem estimativa. A maior queda usa a grade
+  // inteira (semanal; diaria no ultimo ano).
+  function tabelaRisco(todos, W, V) {
+    var fins = [0];
+    W.forEach(function (d, i) {
+      if (i && d.slice(0, 7) < MES_ATUAL && (i === W.length - 1 || W[i + 1].slice(0, 7) !== d.slice(0, 7))) fins.push(i);
+    });
+    if (fins.length < 13) return "";
     var linhas = [["Volatilidade ao ano", []], ["Maior queda (do pico ao fundo)", []],
                   ["Melhor mês", []], ["Pior mês", []], ["Meses no positivo", []]];
     todos.forEach(function (s) {
-      var rs = lista.map(function (m) { return s.idx && indiceEstimado(s.k, m) ? null : ret(s, m); });
-      if (rs.some(function (r) { return r === null || r === undefined; })) {
+      var v = V[s.k], rs = [];
+      for (var j = 1; j < fins.length; j++) {
+        var a = v[fins[j - 1]], b = v[fins[j]];
+        rs.push(a === null || b === null || (s.idx && s.est && W[fins[j]] > s.est) ? null : b / a - 1);
+      }
+      if (rs.some(function (r) { return r === null; })) {
         linhas.forEach(function (l) { l[1].push(null); }); return;
       }
       var media = rs.reduce(function (a, b) { return a + b; }, 0) / rs.length;
       var dp = Math.sqrt(rs.reduce(function (a, r) { return a + (r - media) * (r - media); }, 0) / (rs.length - 1));
-      var f = 1, pico = 1, queda = 0;
-      rs.forEach(function (r) { f *= 1 + r; pico = Math.max(pico, f); queda = Math.min(queda, f / pico - 1); });
+      var pico = 0, queda = 0;
+      v.forEach(function (x) { if (x === null) return; pico = Math.max(pico, x); queda = Math.min(queda, x / pico - 1); });
       linhas[0][1].push(dp * Math.sqrt(12) * 100);
       linhas[1][1].push(queda * 100);
       linhas[2][1].push(Math.max.apply(null, rs) * 100);
       linhas[3][1].push(Math.min.apply(null, rs) * 100);
       linhas[4][1].push(rs.filter(function (r) { return r > 0; }).length / rs.length * 100);
     });
-    return '<div class="quadro"><table><thead><tr><th>Oscilação (' + lista.length + " meses)</th>" +
+    return '<div class="quadro"><table><thead><tr><th>Oscilação (' + (fins.length - 1) + " meses)</th>" +
       cabecalho(todos) + "</tr></thead><tbody>" + linhas.map(function (l, j) {
         return "<tr><td>" + l[0] + "</td>" + l[1].map(function (v) {
           if (j === 1 && v !== null && v > -0.05) return "<td>0,0%</td>";
@@ -852,27 +956,30 @@
       }).join("") + "</tbody></table></div>";
   }
 
-  function avisos(series, semDado, meses) {
+  function avisos(series, semDado, d0) {
     var a = [], tipos = {};
     series.forEach(function (s) { tipos[s.a.tipo] = true; });
-    a.push("<b>Como é calculado:</b> retorno de cada mês, encadeado a partir do fechamento de " +
-      (meses[0] ? mesExtenso(meses[0]) : "—") + " — o início da janela em comum entre os ativos " +
-      "escolhidos. Sem IR, corretagem nem custódia. O mês corrente é parcial.");
-    if (tipos.A) a.push("<b>Ações, FIIs e ETFs:</b> fechamento do mês (semanal antes dos últimos 12 meses), " +
-      "ajustado pelos desdobramentos e grupamentos. " + (EST.reinvestir
-        ? "Proventos (dividendo, JCP bruto, rendimento e amortização de FII) reinvestidos no mês da " +
-          "data-ex (data-com no FII)."
+    a.push("<b>Como é calculado:</b> acumulado desde o fechamento de " + (d0 ? dataBR(d0) : "—") +
+      " — o início da janela em comum entre os ativos escolhidos —, um ponto por semana e, nos últimos " +
+      "12 meses, um por dia útil. A tabela de oscilação é mês a mês, sem o mês corrente. Sem IR, " +
+      "corretagem nem custódia.");
+    if (tipos.A) a.push("<b>Ações, FIIs e ETFs:</b> fechamento (semanal antes dos últimos 12 meses, diário " +
+      "depois), ajustado pelos desdobramentos e grupamentos. " + (EST.reinvestir
+        ? "Proventos (dividendo, JCP bruto, rendimento e amortização de FII) reinvestidos no fechamento " +
+          "anterior à data-ex (no FII, na data-com)."
         : "<b>Sem os proventos</b>: só a variação de preço. O Ibovespa e o S&amp;P daqui reinvestem os " +
           "deles, então nesse modo a comparação favorece os índices."));
-    if (tipos.TD) a.push("<b>Tesouro:</b> preço de venda (resgate antecipado) do último dia útil do mês. " +
-      (EST.reinvestir ? "Os cupons dos títulos com juros semestrais e as parcelas do Educa+ e do Renda+ " +
-        "entram reinvestidos no mês do pagamento." : "<b>Sem os cupons e as parcelas</b>: o preço cai no " +
+    if (tipos.TD) a.push("<b>Tesouro:</b> preço de venda (resgate antecipado), semanal e diário no último " +
+      "ano. " + (EST.reinvestir ? "Os cupons dos títulos com juros semestrais e as parcelas do Educa+ e do Renda+ " +
+        "entram reinvestidos no dia do pagamento." : "<b>Sem os cupons e as parcelas</b>: o preço cai no " +
         "pagamento, então nesse modo o retorno do título com juros ou em fase de pagamento sai subestimado."));
-    if (tipos.FI) a.push("<b>Fundos:</b> cota do último informe do mês à CVM, já líquida das taxas de " +
+    if (tipos.FI) a.push("<b>Fundos:</b> cota do último informe do mês à CVM (no gráfico, ligada de um " +
+      "mês ao outro), já líquida das taxas de " +
       "administração e performance; antes de IR e come-cotas. Na previdência, a taxa de carregamento do " +
       "plano fica fora.");
     a.push("<b>Índices:</b> CDI e IPCA do Banco Central; Ibovespa da B3; S&amp;P 500 com dividendos " +
-      "reinvestidos, em dólar e convertido pela PTAX. IPCA+X compõe o IPCA mensal com X% ao ano.");
+      "reinvestidos, em dólar e convertido pela PTAX. IPCA+X compõe o IPCA mensal com X% ao ano, " +
+      "distribuído por igual pelos dias úteis do mês.");
     if (semDado.length) a.push("<b>Sem histórico</b> para: " + esc(semDado.join(", ")) + ".");
     series.forEach(function (s) {
       if (s.a.tipo === "FI") {
@@ -902,7 +1009,7 @@
       Object.keys(b.empresas).forEach(function (cnpj) {
         var e = b.empresas[cnpj];
         Object.keys(e.mercado || {}).forEach(function (t) {
-          B.dados[t] = { nome: e.nome, preco: e.mercado[t].preco, volume: e.mercado[t].volume,
+          B.dados[t] = { nome: e.nome, preco: e.mercado[t].preco, data: e.mercado[t].data, volume: e.mercado[t].volume,
                          eventos: eventosDe(e, t) };
         });
       });
@@ -910,13 +1017,13 @@
         if (B.dados[t]) return;
         var x = b.etfs[t];
         // o BDI 14 traz tambem Fiagro, FI-Infra e FIP-IE (`tipo` desde 01/12/2026)
-        B.dados[t] = { nome: x.nome, preco: x.preco, volume: x.volume, semFicha: true, eventos: eventosDe(x, t),
+        B.dados[t] = { nome: x.nome, preco: x.preco, data: x.data, volume: x.volume, semFicha: true, eventos: eventosDe(x, t),
                        rotulo: { etf: "ETF", fiagro: "Fiagro", "fi-infra": "FI-Infra", fip: "FIP-IE", outro: "Fundo" }[x.tipo] || "ETF" };
       });
       Object.keys(b.fiis || {}).forEach(function (t) {
         if (B.dados[t]) return;
         var x = b.fiis[t];
-        B.dados[t] = { nome: x.nome, preco: x.preco, volume: x.volume, rotulo: "FII", eventos: eventosDe(x, t) };
+        B.dados[t] = { nome: x.nome, preco: x.preco, data: x.data, volume: x.volume, rotulo: "FII", eventos: eventosDe(x, t) };
       });
       Object.keys(B.dados).forEach(function (t) {
         B.dados[t].busca = semAcento(t + " " + B.dados[t].nome).toLowerCase();
