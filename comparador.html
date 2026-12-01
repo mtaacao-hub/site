@@ -139,7 +139,11 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var HOJE = new Date().toISOString().slice(0, 10), MES_ATUAL = HOJE.slice(0, 7);
+  // a data de Sao Paulo, nao a UTC: depois das 21h a UTC ja e amanha
+  var HOJE = (function () {
+    try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
+    catch (e) { return new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); }
+  })(), MES_ATUAL = HOJE.slice(0, 7);
   var MAX_ATIVOS = 4;
 
   // ---------- estado ----------
@@ -282,9 +286,25 @@
   // feriado, fundo que a CVM publica com atraso); alem disso, sem dado
   var SEGURA = { A: 12, TD: 12, FI: 45, cdi: 7, ipca: 7, ibov: 12, sp500: 12, sp500_brl: 12 };
 
+  // ultimo dia UTIL do mes (o fechamento do mes; um fim de semana deixaria o
+  // ponto do fundo depois do da grade e o mes vazaria para o seguinte)
   function fimDoMes(k) {
-    var d = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).toISOString().slice(0, 10);
+    var t = Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0), d;
+    while (true) {
+      d = new Date(t).toISOString().slice(0, 10);
+      if (diaUtil(d) || d.slice(0, 7) !== k) break;
+      t -= 864e5;
+    }
     return d > HOJE ? HOJE : d;
+  }
+  function diasUteisDoMes(k) {
+    var out = [];
+    for (var t = Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1); ; t += 864e5) {
+      var d = new Date(t).toISOString().slice(0, 10);
+      if (d.slice(0, 7) !== k) break;
+      if (diaUtil(d)) out.push(d);
+    }
+    return out;
   }
   function diasEntre(a, b) { return (Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5; }
   function porData(x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; }
@@ -381,15 +401,15 @@
       s.mensal.forEach(function (m) { mapa[m[0]] = m[1]; });
       (s.focus || []).forEach(function (m) { if (mapa[m[0]] === undefined) mapa[m[0]] = m[1]; });
       est = fimDoMes(s.ate);
-      var porMes = {};
-      calendario().forEach(function (d) { (porMes[d.slice(0, 7)] = porMes[d.slice(0, 7)] || []).push(d); });
       var meses = Object.keys(mapa).sort();
       out.push([fimDoMes(mesMais(meses[0], -1)), 1]);
       for (var i = 0; i < meses.length; i++) {
-        var dias = porMes[meses[i]] || [];
+        // o mes inteiro rende pro rata pelos dias uteis do mes INTEIRO; no mes
+        // corrente, so os dias que ja passaram (o divisor nao muda: o mes da
+        // calendario() so vai ate hoje e espremia o IPCA nos dias passados)
+        if (meses[i] > MES_ATUAL) break;
+        var dias = diasUteisDoMes(meses[i]);
         if (!dias.length) continue;
-        // o mes inteiro rende pro rata pelos dias uteis dele; no mes corrente,
-        // so os dias que ja passaram
         var diario = Math.pow((1 + mapa[meses[i]] / 100) * x, 1 / dias.length);
         for (var j = 0; j < dias.length && dias[j] < HOJE; j++) { f *= diario; out.push([dias[j], f]); }
         if (i + 1 < meses.length && meses[i + 1] !== mesMais(meses[i], 1)) break;   // buraco: para
@@ -858,7 +878,11 @@
       if (ate > s.est) {
         marca = true;
         var e = (estimado[s.k] = estimado[s.k] || {});
-        var mm = new Date(Date.parse(s.est + "T12:00:00Z") + 864e5).toISOString().slice(0, 7);
+        // o mes do primeiro dia UTIL estimado (o dia seguinte ao fim de outubro
+        // pode ser um sabado de outubro)
+        var t = Date.parse(s.est + "T12:00:00Z"), mm;
+        do { t += 864e5; mm = new Date(t).toISOString().slice(0, 10); } while (!diaUtil(mm));
+        mm = mm.slice(0, 7);
         for (; mm <= ate.slice(0, 7); mm = mesMais(mm, 1)) e[mm] = true;
       }
     }
@@ -933,7 +957,10 @@
       var v = V[s.k], rs = [];
       for (var j = 1; j < fins.length; j++) {
         var a = v[fins[j - 1]], b = v[fins[j]];
-        rs.push(a === null || b === null || (s.idx && s.est && W[fins[j]] > s.est) ? null : b / a - 1);
+        // mes estimado (IPCA do Focus, CDI ainda nao publicado) fica de fora;
+        // falta de dado de verdade apaga a coluna
+        if (s.idx && s.est && W[fins[j]] > s.est) continue;
+        rs.push(a === null || b === null ? null : b / a - 1);
       }
       if (rs.some(function (r) { return r === null; })) {
         linhas.forEach(function (l) { l[1].push(null); }); return;
