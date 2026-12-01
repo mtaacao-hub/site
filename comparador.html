@@ -186,6 +186,7 @@
         return m.length > 40 ? "" : m; }).slice(0, 60);
   }
   var MESES_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  function dataBR(iso) { return iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : ""; }
   function mesExtenso(k) { return MESES_PT[+k.slice(5, 7) - 1] + "/" + k.slice(0, 4); }
   function mesMais(k, n) {
     var y = +k.slice(0, 4), m = +k.slice(5, 7) + n;
@@ -336,13 +337,73 @@
     return { r: r, ini: ks[0] };
   }
 
+  // Retorno do indice no mes, com ESTIMATIVA onde o dado ainda nao saiu
+  // (indiceEstimado diz quando; a tabela marca com asterisco):
+  //   IPCA  -- mes sem IPCA divulgado: a mediana do Focus (ipca.focus, gravada
+  //            pelo extrair_benchmarks)
+  //   CDI   -- do ultimo CDI publicado ate ontem: a ultima taxa diaria (so muda
+  //            em reuniao do Copom) pelos dias uteis que faltam. O CDI do dia
+  //            rende do dia para o seguinte, entao vai ate ontem, como a cota
+  //            de hoje
+  function mapaIndice(s) {
+    if (!s._mapa) {
+      s._mapa = {}; s._est = {};
+      s.mensal.forEach(function (x) { s._mapa[x[0]] = x[1] / 100; });
+      (s.focus || []).forEach(function (x) {
+        if (s._mapa[x[0]] === undefined) { s._mapa[x[0]] = x[1] / 100; s._est[x[0]] = true; }
+      });
+      var d = s.diario;
+      if (d && d.length && s.ate) {
+        var taxa = 1 + d[d.length - 1][1] / 100, dia = new Date(s.ate + "T12:00:00Z"), dias = {};
+        while (true) {
+          dia.setUTCDate(dia.getUTCDate() + 1);
+          var iso = dia.toISOString().slice(0, 10);
+          if (iso >= HOJE) break;
+          if (diaUtil(iso)) dias[iso.slice(0, 7)] = (dias[iso.slice(0, 7)] || 0) + 1;
+        }
+        mesesEntre(s.ate.slice(0, 7), MES_ATUAL).forEach(function (m) {
+          var base = s._mapa[m] === undefined ? 1 : 1 + s._mapa[m], n = dias[m] || 0;
+          if (m === s.ate.slice(0, 7) && !n) return;     // o mes do ultimo CDI ja esta completo
+          s._mapa[m] = base * Math.pow(taxa, n) - 1;
+          if (n) s._est[m] = true;                      // dia 1o: nada rendeu ainda, nao e estimativa
+        });
+        s._taxa = (Math.pow(taxa, 252) - 1) * 100;
+      }
+    }
+    return s;
+  }
   function retornoIndice(k, mes) {
     var s = B.bench && B.bench[k];
     if (!s) return null;
-    if (!s._mapa) { s._mapa = {}; s.mensal.forEach(function (x) { s._mapa[x[0]] = x[1] / 100; }); }
-    var r = s._mapa[mes];
+    var r = mapaIndice(s)._mapa[mes];
     if (r === undefined) return null;
     return k === "ipca" ? (1 + r) * Math.pow(1 + EST.x / 100, 1 / 12) - 1 : r;
+  }
+  function indiceEstimado(k, mes) {
+    var s = B.bench && B.bench[k];
+    return !!(s && mapaIndice(s)._est[mes]);
+  }
+  // dia util: dia de semana fora dos feriados nacionais (o mesmo calendario
+  // da renda fixa da carteira)
+  var FERIADOS = {};
+  function feriadosDo(ano) {
+    if (FERIADOS[ano]) return FERIADOS[ano];
+    // Pascoa (algoritmo de Meeus/Jones/Butcher)
+    var a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4,
+        f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+        i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7,
+        m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31),
+        dia = ((h + l - 7 * m + 114) % 31) + 1;
+    var pascoa = Date.UTC(ano, mes - 1, dia), um = 86400000, out = {};
+    function iso(t) { return new Date(t).toISOString().slice(0, 10); }
+    [-48, -47, -2, 60].forEach(function (n) { out[iso(pascoa + n * um)] = true; });
+    ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "12-25"]
+      .concat(ano >= 2024 ? ["11-20"] : []).forEach(function (md) { out[ano + "-" + md] = true; });
+    return (FERIADOS[ano] = out);
+  }
+  function diaUtil(iso) {
+    var w = new Date(iso + "T12:00:00Z").getUTCDay();
+    return w !== 0 && w !== 6 && !feriadosDo(+iso.slice(0, 4))[iso];
   }
 
   // ---------- busca ----------
@@ -692,26 +753,30 @@
     }).join("");
   }
   function tabelaAnual(todos, meses, ret) {
-    var anos = {}, ordem = [], cortado = {};
+    var anos = {}, ordem = [], cortado = {}, estimado = {};
     meses.slice(1).forEach(function (m) {
       var a = m.slice(0, 4);
       if (!anos[a]) { anos[a] = []; ordem.push(a); }
       anos[a].push(m);
     });
     function acumulado(s, lista) {
-      var f = 1, ate = s.idx && B.bench[s.k] && B.bench[s.k].ate && B.bench[s.k].ate.slice(0, 7);
+      var f = 1, est = false, ult = null;
       for (var i = 0; i < lista.length; i++) {
         var r = ret(s, lista[i]);
         if (r === null || r === undefined) {
-          // o indice do ultimo mes ainda nao saiu (IPCA do mes anterior; no
-          // dia 1o, o CDI e o Ibov do mes que comeca): para no ultimo disponivel
-          if (ate && lista[i] > ate && i > 0) {
-            cortado[s.nome] = ate; return { v: (f - 1) * 100, c: true }; }
+          // o indice do ultimo mes ainda nao saiu (no dia 1o, o Ibov do mes
+          // que comeca; o IPCA sem Focus): para no ultimo disponivel
+          if (s.idx && ult && i > 0) { cortado[s.nome] = ult; return { v: (f - 1) * 100, c: true }; }
           return null;
         }
         f *= 1 + r;
+        ult = lista[i];
+        if (s.idx && indiceEstimado(s.k, lista[i])) {
+          est = true;
+          (estimado[s.k] = estimado[s.k] || {})[lista[i]] = true;
+        }
       }
-      return (f - 1) * 100;
+      return est ? { v: (f - 1) * 100, c: true } : (f - 1) * 100;
     }
     function cel(v) {
       if (v && v.c) return "<td>" + sinal(v.v, 1, "%") + '<span class="mini">*</span></td>';
@@ -728,12 +793,34 @@
       "</tr></thead><tbody>" + corpo + "</tbody><tfoot>" +
       "<tr><td>No período</td>" + tot.map(cel).join("") + "</tr>" +
       (nAnos >= 1 ? "<tr><td>Ao ano</td>" + tot.map(function (v) {
-        if (v && v.c) v = v.v;
-        return cel(v === null ? null : (Math.pow(1 + v / 100, 1 / nAnos) - 1) * 100); }).join("") + "</tr>" : "") +
-      "</tfoot></table></div>" +
-      (Object.keys(cortado).length ? '<p class="mini" style="margin:6px 0 0">* ' +
-        Object.keys(cortado).map(function (n) { return esc(n) + " até " + mesExtenso(cortado[n]); }).join(", ") +
-        "; o mês seguinte ainda não tem dado.</p>" : "");
+        if (v === null) return cel(null);
+        var a = function (x) { return (Math.pow(1 + x / 100, 1 / nAnos) - 1) * 100; };
+        return cel(v.c ? { v: a(v.v), c: true } : a(v)); }).join("") + "</tr>" : "") +
+      "</tfoot></table></div>" + notaEstimativa(cortado, estimado);
+  }
+  function notaEstimativa(cortado, estimado) {
+    function meses(o) {
+      var ks = Object.keys(o).sort();
+      return ks.map(function (m, i) {
+        var nome = MESES_PT[+m.slice(5, 7) - 1];
+        return i === ks.length - 1 || ks[i + 1].slice(0, 4) !== m.slice(0, 4) ? nome + "/" + m.slice(0, 4) : nome;
+      }).join(" e ");
+    }
+    var notas = [];
+    if (estimado.cdi) {
+      var c = B.bench.cdi;
+      notas.push("CDI de " + meses(estimado.cdi) + " estimado: depois do último CDI publicado (" +
+        dataBR(c.ate) + "), a última taxa diária (" + brl(c._taxa, 2) + "% ao ano) até ontem");
+    }
+    if (estimado.ipca) {
+      var p = B.bench.ipca;
+      notas.push("IPCA de " + meses(estimado.ipca) + " estimado pela mediana do Focus (Banco Central) de " +
+        dataBR(p.focus_data) + "; o IBGE ainda não divulgou");
+    }
+    Object.keys(cortado).forEach(function (n) {
+      notas.push(esc(n) + " até " + mesExtenso(cortado[n]) + "; o mês seguinte ainda não tem dado");
+    });
+    return notas.length ? '<p class="mini" style="margin:6px 0 0">* ' + notas.join(". ") + ".</p>" : "";
   }
   // oscilacao e pior momento: a mesma janela, mes a mes. Sem o mes corrente,
   // que e parcial e distorce a volatilidade.
@@ -743,7 +830,7 @@
     var linhas = [["Volatilidade ao ano", []], ["Maior queda (do pico ao fundo)", []],
                   ["Melhor mês", []], ["Pior mês", []], ["Meses no positivo", []]];
     todos.forEach(function (s) {
-      var rs = lista.map(function (m) { return ret(s, m); });
+      var rs = lista.map(function (m) { return s.idx && indiceEstimado(s.k, m) ? null : ret(s, m); });
       if (rs.some(function (r) { return r === null || r === undefined; })) {
         linhas.forEach(function (l) { l[1].push(null); }); return;
       }
