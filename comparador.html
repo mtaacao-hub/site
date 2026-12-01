@@ -290,6 +290,12 @@
       s[1].forEach(function (v) { if (v) p[k] = v; k = mesMais(k, 1); });
       var ca = B.fundosAtual && B.fundosAtual[a.id];
       if (ca) p[ca[0].slice(0, 7)] = ca[1];
+      // como acao e Tesouro: a ultima cota vale para o mes corrente ate a
+      // primeira cota dele sair (a CVM publica com dias de atraso; no dia 1o o
+      // mes sem cota cortava a janela inteira). So a partir do mes anterior:
+      // fundo encerrado nao ganha preco de hoje.
+      var ult = Object.keys(p).sort().pop();
+      if (ult && ult === mesMais(MES_ATUAL, -1)) p[MES_ATUAL] = p[ult];
     }
     return p;
   }
