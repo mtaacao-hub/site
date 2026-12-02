@@ -225,6 +225,24 @@
     if (cache[l]) return Promise.resolve(cache[l]);
     return json("fundos/" + dir + "/" + l + ".json").then(function (d) { cache[l] = d || {}; return cache[l]; });
   }
+  // o fundo com a carteira de verdade: feeder de feeder (FIC do distribuidor
+  // que compra o FIC do gestor, que compra o master) tem como carteira so
+  // "100% em cotas de fundos". Segue 90%+ num fundo so, ate `n` niveis,
+  // carregando as fichas do caminho
+  function cadeiaCarteira(k) {
+    for (var n = 0, vistos = {}; n < 4 && !vistos[k]; n++) {
+      vistos[k] = true;
+      var c = fichaDe(k) && fichaDe(k).carteira, t = c && c.top && c.top[0];
+      if (!(t && t[2] === "Cotas de fundos" && t[1] >= 90 && t[3] && B.idx[t[3]] && B.fichas[t[3].slice(0, 3)])) break;
+      k = t[3];
+    }
+    return k;
+  }
+  function seguirCadeia(k, n) {
+    var c = fichaDe(k) && fichaDe(k).carteira, t = c && c.top && c.top[0];
+    if (!n || !(t && t[2] === "Cotas de fundos" && t[1] >= 90 && t[3] && t[3] !== k && B.idx[t[3]])) return;
+    return lote("f", t[3]).then(function () { return seguirCadeia(t[3], n - 1); });
+  }
   function serieDe(k) { var l = B.lotes[k.slice(0, 3)]; return l && l[k]; }
   function fichaDe(k) {
     var l = B.fichas[k.slice(0, 3)];
@@ -261,7 +279,8 @@
     $("conteudo").innerHTML = '<div class="vazio">Carregando ' + esc(nomeCurto(f.nome)) + "…</div>";
     var pedir = [lote("m", k), lote("f", k)];
     if (f.master) pedir.push(lote("f", f.master), lote("m", f.master));
-    Promise.all(pedir).then(function () { desenhar(f); });
+    Promise.all(pedir).then(function () { return f.master && seguirCadeia(f.master, 3); })
+      .then(function () { if (EST.chave === k) desenhar(f); });
   }
 
   function desenhar(f) {
@@ -312,7 +331,7 @@
     // carteira
     var cart = fi.carteira, cartDe = null;
     if (master && fichaDe(master.chave) && fichaDe(master.chave).carteira) {
-      cartDe = master; cart = fichaDe(master.chave).carteira;
+      cartDe = B.idx[cadeiaCarteira(master.chave)] || master; cart = fichaDe(cartDe.chave).carteira;
     }
     h += '<h2 class="sec">Carteira' + (cart ? " em " + mesExtenso(cart.mes) : "") +
       (cartDe ? ' <span class="mini">(a do master, ' + esc(nomeCurto(cartDe.nome)) + ")</span>" : "") + "</h2>";
@@ -373,9 +392,23 @@
 
   function blocoCarteira(c) {
     if (!c) return '<div class="bloco"><div class="vazio">Sem carteira publicada na CVM no último mês.</div></div>';
-    var sig = c.sigilo ? '<p class="mini" style="margin:10px 0 0">' + (c.sigilo >= 100
+    var sr = c.sigilo_recente;
+    var sig = sr ? '<p class="mini" style="margin:10px 0 0">A carteira de ' + mesExtenso(sr.mes) + " está " +
+      (sr.pct >= 100 ? "<b>inteira sob sigilo</b>" : "<b>" + brl(sr.pct, 0) + "% sob sigilo</b>") +
+      " — a CVM permite que o fundo esconda posições por até 90 dias, para não revelar a estratégia. Esta é a de " +
+      mesExtenso(c.mes) + ", a mais recente aberta.</p>" :
+      c.sigilo ? '<p class="mini" style="margin:10px 0 0">' + (c.sigilo >= 100
       ? "A carteira deste mês está <b>inteira sob sigilo</b>" : brl(c.sigilo, 1) + "% do patrimônio está <b>sob sigilo</b>") +
       " — a CVM permite que o fundo esconda posições por até 90 dias, para não revelar a estratégia.</p>" : "";
+    // a carteira da CDA e bruta: nao traz as contas a pagar e a receber do
+    // fundo (taxas, resgates e operacoes a liquidar), e derivativo e
+    // compromissada entram pelo valor da posicao. Por isso a soma raramente
+    // da 100% certo; com sigilo a soma nao quer dizer nada
+    var soma = c.comp.reduce(function (t, x) { return t + x[1]; }, 0);
+    var nota = !c.sigilo && Math.abs(soma - 100) >= 0.3 ? '<p class="mini" style="margin:10px 0 0">A soma dá ' +
+      brl(soma, 1) + "%: a CVM lista as posições, mas não as contas a pagar e a receber do fundo (taxas, resgates " +
+      "e operações a liquidar), e derivativo e compromissada entram pelo valor bruto da posição. A diferença " +
+      "para 100% é isso.</p>" : "";
     if (!c.comp.length) return '<div class="bloco">' + (sig || '<div class="vazio">Carteira vazia no último informe.</div>') + "</div>";
     var pos = c.comp.filter(function (x) { return x[1] > 0; });
     var maior = Math.max.apply(null, pos.map(function (x) { return x[1]; }).concat([1]));
@@ -386,8 +419,8 @@
       }).join("") + "</div>" +
       (c.comp.some(function (x) { return x[1] < 0; }) ? '<p class="mini" style="margin:10px 0 0">Posições negativas ' +
         "(vendidas, a pagar): " + c.comp.filter(function (x) { return x[1] < 0; }).map(function (x) {
-          return esc(x[0]) + " " + brl(x[1], 1) + "%"; }).join(", ") + ". Por isso a soma pode passar de 100%.</p>" : "") +
-      sig + "</div>";
+          return esc(x[0]) + " " + brl(x[1], 1) + "%"; }).join(", ") + ".</p>" : "") +
+      nota + sig + "</div>";
     var top = '<div class="bloco"><h3>Maiores posições (' + c.top.length + " de " + c.n + ")</h3>" +
       '<div class="quadro" style="border:0"><table><tbody>' + c.top.map(function (x) {
         var cod = x[2] === "Ações" && (/^([A-Z]{4}\d{1,2})\b/.exec(x[0]) || [])[1];
@@ -402,7 +435,9 @@
   function desenharRent(f) {
     var el = $("rent"), c = cotas(f.chave), ks = Object.keys(c).sort();
     if (ks.length < 3) { el.innerHTML = '<div class="vazio">Histórico de cota curto demais.</div>'; return; }
-    var meses = mesesEntre(ks[0], MES_ATUAL), corte = 0;
+    // ate o ultimo mes COM cota: na virada do mes a cota do mes novo ainda nao
+    // existe, e ir ate MES_ATUAL cortava a serie inteira (so "dez" no eixo)
+    var meses = mesesEntre(ks[0], ks[ks.length - 1]), corte = 0;
     meses.forEach(function (m, i) { if (i > 0 && !(c[m] > 0 && c[meses[i - 1]] > 0)) corte = i; });
     meses = meses.slice(corte);
     var n = { "12": 12, "36": 36, "60": 60, "120": 120 }[EST.periodo];
