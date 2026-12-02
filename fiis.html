@@ -232,6 +232,41 @@
     box-shadow:0 2px 8px rgba(16,35,59,.25)}
   .dica b{display:block;font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums}
   td a.lk{color:inherit;text-decoration:none}
+
+  /* ---------- IFIX (topo da lista) ---------- */
+  #ifix[hidden],#ifix-link[hidden]{display:none}
+  .ifix-topo{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 12px}
+  .ifix-topo h2{margin:0;font-size:1.35rem;font-weight:800}
+  .ifix-topo .sub{font-size:.78rem;color:var(--ink-3)}
+  .ifix-topo a{margin-left:auto;font-size:.8rem;font-weight:700;text-decoration:none}
+  .cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  @media (max-width:600px){
+    .cartao{padding:12px 13px} .cartao .v{font-size:1.4rem}
+    #vista-lista #ifix th,#vista-lista #ifix td{padding:8px 6px}
+  }
+  .cartao{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .cartao .rot{font-size:.72rem;color:var(--gold-ink);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+  .cartao .v{font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;margin-top:4px}
+  .cartao .n{font-size:.75rem;color:var(--ink-3);margin-top:2px;line-height:1.45}
+  .ifix-grade{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}
+  @media (max-width:900px){.ifix-grade{grid-template-columns:minmax(0,1fr)}}
+  .ifix-grade .lista{margin-top:0}
+  .ifix-grade table{min-width:0}
+  /* a 2a coluna da lista de FIIs e o nome (esquerda, cortado); aqui e numero */
+  #vista-lista #ifix th:not(:first-child),#vista-lista #ifix td:not(:first-child){text-align:right;max-width:none;color:inherit}
+  #vista-lista #ifix .ifix-carteira th:nth-child(2),#vista-lista #ifix .ifix-carteira td:nth-child(2){text-align:left}
+  .ifix-grade td:first-child{cursor:default}
+  .ifix-grade tbody tr:hover{background:none;cursor:default}
+  .ifix-grade th{cursor:default}
+  .ifix-grade h3,.ifix-carteira summary{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;
+    color:var(--gold-ink);font-weight:700;margin:0 0 8px}
+  .ifix-carteira{margin-top:14px}
+  .ifix-carteira summary{cursor:pointer;margin:0}
+  .ifix-carteira .lista{margin-top:10px;max-height:420px;overflow-y:auto}
+  .ifix-carteira td:first-child{cursor:pointer}
+  .ifix-notas{font-size:.74rem;color:var(--ink-2);line-height:1.65;margin:14px 2px 0}
+  .ifix-notas p{margin:0 0 6px}
+  .sep{border:0;border-top:1px solid var(--line);margin:30px 0 4px}
   td a.lk:hover{text-decoration:underline}
 </style>
 </head>
@@ -253,6 +288,25 @@
   <div id="conteudo"><div class="carregando">Carregando a base…</div></div>
 
   <section id="vista-lista" hidden>
+  <section id="ifix" hidden>
+    <div class="ifix-topo"><h2>IFIX</h2><span class="sub" id="ifix-sub"></span>
+      <a href="#tit-lista" id="ifix-link" hidden></a></div>
+    <div class="cartoes" id="ifix-cartoes"></div>
+    <div class="grafico">
+      <div class="periodos" id="ifix-medida"></div>
+      <div class="periodos" id="ifix-periodo"></div>
+      <canvas id="ifix-chart"></canvas>
+      <div class="resumo-grafico" id="ifix-resumo"></div>
+    </div>
+    <div class="ifix-grade">
+      <div><h3>Ano a ano</h3><div class="lista"><table id="ifix-anos"></table></div></div>
+      <div><h3>Por tipo de fundo, hoje</h3><div class="lista"><table id="ifix-tipos"></table></div>
+        <details class="ifix-carteira"><summary id="ifix-cart-tit">Carteira do índice</summary>
+          <div class="lista"><table id="ifix-cart"></table></div></details></div>
+    </div>
+    <div class="ifix-notas" id="ifix-notas"></div>
+    <hr class="sep">
+  </section>
   <h2 class="sec" id="tit-lista">Fundos imobiliários</h2>
   <div class="filtros" id="filtros"></div>
   <div id="filtros-num"></div>
@@ -351,7 +405,7 @@
     for (var k = 0; k <= 4; k++) {
       var v = min + (max - min) * k / 4, y = Math.round(py(v)) + .5;
       ctx.beginPath(); ctx.moveTo(mg.e, y); ctx.lineTo(L - mg.d, y); ctx.stroke();
-      ctx.textAlign = "right"; ctx.fillText(brl(v, opt.casas === undefined ? 2 : opt.casas), mg.e - 7, y + 3);
+      ctx.textAlign = "right"; ctx.fillText(brl(v, opt.casas === undefined ? 2 : opt.casas) + (opt.sufixo || ""), mg.e - 7, y + 3);
     }
     ctx.textAlign = "left"; ctx.fillText(dataBR(serie[0][0]), mg.e, A - 6);
     ctx.textAlign = "right"; ctx.fillText(dataBR(serie[serie.length - 1][0]), L - mg.d, A - 6);
@@ -378,7 +432,7 @@
     canvas._hit = null;
     canvas._linha = { serie: serie, L: L, A: A, e: mg.e, d: mg.d, t: mg.t, b: mg.b, py: py, cor: cor,
                       dpr: dpr, moeda: opt.moeda !== false, casas: opt.casas === undefined ? 2 : opt.casas,
-                      data: opt.data || dataCurta,
+                      data: opt.data || dataCurta, sufixo: opt.sufixo || "",
                       foto: ctx.getImageData(0, 0, canvas.width, canvas.height) };
   }
 
@@ -543,7 +597,7 @@
     ctx.beginPath(); ctx.moveTo(g.e, Math.round(y) + .5); ctx.lineTo(g.L - g.d, Math.round(y) + .5); ctx.stroke();
     ctx.restore();
     bolinha(ctx, x, y, g.cor);
-    dicaEm("<b>" + (g.moeda ? "R$ " : "") + brl(s[o.i][1], g.casas) + "</b>" + esc(g.data(s[o.i][0])),
+    dicaEm("<b>" + (g.moeda ? "R$ " : "") + brl(s[o.i][1], g.casas) + g.sufixo + "</b>" + esc(g.data(s[o.i][0])),
            o.r.left + o.pe + x * o.cw / g.L, o.r.top + o.pt + y * o.ch / g.A);
   }
   // variacao entre dois pontos, sempre do mais antigo para o mais novo
@@ -1094,6 +1148,7 @@
     document.title = "FIIs — Muita Ação";
     if (empurrar) { try { history.pushState({}, "", urlLista()); } catch (e) { /* file:// */ } }
     render();
+    desenharIfix();
   }
   function cabecalho() {
     $("cabeca").innerHTML = COLUNAS.map(function (c) {
@@ -1160,6 +1215,143 @@
     });
   }
 
+  // ---------- IFIX (topo da lista; ifix.json, pipeline/extrair_ifix.py) ----------
+  // Pedido do Ricardo (02/12/2026): o indice com P/VP e DY de hoje e no
+  // tempo. Hoje = carteira do dia da B3; antes = a carteira reconstruida pela
+  // regra do indice (ver o extrator). Falhou o arquivo, a secao nao aparece.
+  var IFIX = null, IFIX_MED = "pontos", IFIX_PER = "max";
+  var IFIX_MEDIDAS = [["pontos", "Pontos"], ["p_vp", "P/VP"], ["dy", "DY 12 meses"]];
+  var IFIX_PERIODOS = [["m12", "12 meses"], ["a5", "5 anos"], ["max", "Máx"]];
+  function pctS(v, casas) {
+    if (v === null || v === undefined) return '<span class="na">—</span>';
+    return '<span class="' + (v >= 0 ? "pos" : "neg") + '">' + (v >= 0 ? "+" : "−") + brl(Math.abs(v), casas === undefined ? 1 : casas) + "%</span>";
+  }
+  function serieIfix(med) {
+    var d = IFIX;
+    if (med === "pontos") return d.nivel;
+    var k = med === "p_vp" ? 1 : 2;
+    var s = d.mensal.filter(function (p) { return p[k] !== null; }).map(function (p) { return [fimDoMes(p[0]), p[k]]; });
+    var h = d.atual && (med === "p_vp" ? d.atual.p_vp : d.atual.dy_12m);
+    if (h !== null && h !== undefined) s.push([d.atual.data, h]);
+    return s;
+  }
+  function mediaDe(s) { return s.reduce(function (a, p) { return a + p[1]; }, 0) / (s.length || 1); }
+  function desenharIfix() {
+    if (!IFIX || $("ifix").hidden || $("vista-lista").hidden) return;
+    var tudo = serieIfix(IFIX_MED), fim = tudo[tudo.length - 1][0];
+    var anos = { m12: 1, a5: 5 }[IFIX_PER];
+    var corte = anos ? String(+fim.slice(0, 4) - anos) + fim.slice(4) : "";
+    var s = tudo.filter(function (p) { return p[0] >= corte; });
+    var pontos = IFIX_MED === "pontos";
+    var med = pontos ? null : mediaDe(tudo);
+    desenhar($("ifix-chart"), s, pontos ? COR_LINHA : COR.ouro, {
+      moeda: false, casas: pontos ? 0 : (IFIX_MED === "p_vp" ? 2 : 1), sufixo: IFIX_MED === "dy" ? "%" : "",
+      ref: med, refNome: "média desde " + tudo[0][0].slice(0, 4), data: pontos ? dataCurta : mesAno });
+    var vs = s.map(function (p) { return p[1]; });
+    var mi = s.reduce(function (a, b) { return b[1] < a[1] ? b : a; });
+    var ma = s.reduce(function (a, b) { return b[1] > a[1] ? b : a; });
+    var f = function (v) { return pontos ? brl(v, 0) : brl(v, IFIX_MED === "p_vp" ? 2 : 1) + (IFIX_MED === "dy" ? "%" : ""); };
+    var dt = pontos ? dataBR : mesAno;
+    $("ifix-resumo").innerHTML = (pontos
+      ? "No período: <b>" + pctS((vs[vs.length - 1] / vs[0] - 1) * 100) + "</b> "
+      : "") +
+      "<span>Mínima: <b>" + f(mi[1]) + "</b> (" + dt(mi[0]) + ")</span> <span>Máxima: <b>" + f(ma[1]) +
+      "</b> (" + dt(ma[0]) + ")</span>" +
+      (pontos ? " <span>Com os rendimentos reinvestidos: é assim que a B3 calcula o IFIX.</span>"
+              : " <span>Mensal (último pregão do mês) e, no fim, hoje.</span>");
+  }
+  function botoesIfix() {
+    $("ifix-medida").innerHTML = IFIX_MEDIDAS.map(function (m) {
+      return '<button data-m="' + m[0] + '" aria-pressed="' + (m[0] === IFIX_MED) + '">' + m[1] + "</button>";
+    }).join("");
+    $("ifix-periodo").innerHTML = IFIX_PERIODOS.map(function (m) {
+      return '<button data-p="' + m[0] + '" aria-pressed="' + (m[0] === IFIX_PER) + '">' + m[1] + "</button>";
+    }).join("");
+  }
+  function montarIfix(d) {
+    IFIX = d;
+    var a = d.atual, ano = d.data.slice(0, 4);
+    var pv = serieIfix("p_vp"), dy = serieIfix("dy");
+    var mpv = mediaDe(pv), mdy = mediaDe(dy);
+    $("ifix-sub").textContent = "Índice de fundos imobiliários da B3 · fechamento de " + dataBR(d.data);
+    $("ifix-cartoes").innerHTML = [
+      ["Pontos", brl(d.pontos, 0), "12 meses: " + pctS(d.ret.m12) + " · CDI " + pctS(d.cdi.m12) +
+        "<br>No ano: " + pctS(d.ret.ano) + " · CDI " + pctS(d.cdi.ano)],
+      ["P/VP da carteira", brl(a.p_vp, 2), "média desde " + pv[0][0].slice(0, 4) + ": " + brl(mpv, 2) +
+        "<br>" + brl(Math.abs(a.p_vp / mpv - 1) * 100, 0) + "% " + (a.p_vp >= mpv ? "acima" : "abaixo") + " da média"],
+      ["DY 12 meses", brl(a.dy_12m, 1) + "%", "média desde " + dy[0][0].slice(0, 4) + ": " + brl(mdy, 1) +
+        "%<br>rendimentos ÷ valor de mercado"],
+      ["Na carteira", String(a.n), "fundos na carteira do dia da B3 (" + dataBR(a.data) + ")"]
+    ].map(function (c) {
+      return '<div class="cartao"><div class="rot">' + c[0] + '</div><div class="v">' + c[1] +
+        '</div><div class="n">' + c[2] + "</div></div>";
+    }).join("");
+    botoesIfix();
+    // ano a ano, o mais novo em cima; no ano corrente o "fim" e hoje
+    var anos = Object.keys(d.anos).sort().reverse();
+    $("ifix-anos").style.minWidth = "460px";
+    $("ifix-anos").innerHTML = "<thead><tr><th>Ano</th><th>IFIX</th><th>CDI</th><th>P/VP fim</th>" +
+      "<th>P/VP mín.–máx.</th><th>DY fim</th><th>DY médio</th></tr></thead><tbody>" +
+      anos.map(function (y) {
+        var x = d.anos[y], cor = y === ano, p = x.p_vp, q = x.dy;
+        return "<tr><td>" + y + (cor ? " <span class=\"na\">até " + dataBR(d.data).slice(0, 5) + "</span>" : "") +
+          "</td><td>" + pctS(x.retorno) + "</td><td>" + num(x.cdi, 1, "%") + "</td><td>" +
+          (cor ? num(a.p_vp, 2) : p ? num(p.fim, 2) : num(null)) + "</td><td>" +
+          (p ? brl(Math.min(p.min, cor ? a.p_vp : 9), 2) + "–" + brl(Math.max(p.max, cor ? a.p_vp : 0), 2) : num(null)) +
+          "</td><td>" + (cor ? num(a.dy_12m, 1, "%") : q ? num(q.fim, 1, "%") : num(null)) + "</td><td>" +
+          (q ? num(q.media, 1, "%") : num(null)) + "</td></tr>";
+      }).join("") + "</tbody>";
+    $("ifix-tipos").innerHTML = "<thead><tr><th>Tipo</th><th>Peso</th><th>Fundos</th><th>P/VP</th><th>DY 12m</th></tr></thead><tbody>" +
+      Object.keys(a.por_tipo).map(function (k) {
+        var x = a.por_tipo[k];
+        return "<tr><td>" + esc(k) + "</td><td>" + num(x.peso, 1, "%") + "</td><td>" + x.n + "</td><td>" +
+          num(x.p_vp, 2) + "</td><td>" + num(x.dy_12m, 1, "%") + "</td></tr>";
+      }).join("") + "</tbody>";
+    // carteira em ordem alfabetica (como a B3 lista), nao por peso
+    var itens = a.itens.slice().sort(function (x, y) { return x[0].localeCompare(y[0]); });
+    $("ifix-cart-tit").textContent = "Carteira do índice · " + a.n + " fundos";
+    $("ifix-cart").innerHTML = "<thead><tr><th>Ticker</th><th>Tipo</th><th>Peso</th><th>P/VP</th><th>DY 12m</th></tr></thead><tbody>" +
+      itens.map(function (x) {
+        return '<tr data-t="' + esc(x[0]) + '"><td><a class="lk" href="?t=' + encodeURIComponent(x[0]) + '">' + esc(x[0]) +
+          "</a></td><td>" + esc(x[2] || "—") + "</td><td>" + num(x[1], 2, "%") + "</td><td>" + num(x[4], 2) +
+          "</td><td>" + num(x[5], 1, "%") + "</td></tr>";
+      }).join("") + "</tbody>";
+    var v = d.validacao || {};
+    $("ifix-notas").innerHTML =
+      "<p><b>Pontos:</b> o IFIX da B3, base 1.000 em 30/12/2010. É um índice de retorno total: os rendimentos " +
+      "que os fundos distribuem entram reinvestidos, então a variação já é a de quem reinveste.</p>" +
+      "<p><b>P/VP e DY da carteira:</b> como se o índice fosse um fundo só, com cada fundo pesando pelo valor de " +
+      "mercado, como no IFIX. P/VP = soma do valor de mercado ÷ soma do patrimônio líquido (informe mensal da CVM " +
+      "mais recente, que sai cerca de um mês e meio depois). DY = rendimentos com data-com nos últimos 12 meses ÷ " +
+      "valor de mercado, sem amortização.</p>" +
+      "<p><b>Hoje</b> é a carteira do dia publicada pela B3. <b>Antes</b>, a B3 só publica a carteira vigente, então " +
+      "a histórica é reconstruída pela regra atual do índice a cada quadrimestre (os fundos que somam 95% da " +
+      "negociabilidade dos 12 meses anteriores, com presença em 95% dos pregões). O retorno dessa carteira " +
+      "acompanha o do IFIX publicado" + (v.dif_mensal_mediana_abs !== undefined && v.dif_mensal_mediana_abs !== null
+        ? " a " + brl(v.dif_mensal_mediana_abs, 2) + " ponto percentual por mês, na mediana" : "") + ". " +
+      "O P/VP começa em " + pv[0][0].slice(0, 4) + " (o informe mensal da CVM começa no fim de 2016) e o DY em " +
+      dy[0][0].slice(0, 4) + " (o histórico de rendimentos); até 2020 o DY cobre de 70% a 80% do valor da carteira, " +
+      "porque fundos que saíram da bolsa não têm o histórico de rendimentos.</p>";
+    $("ifix-link").textContent = "Ver os " + LISTA.length + " fundos ↓";
+    $("ifix-link").hidden = false;
+    $("ifix").hidden = false;
+    desenharIfix();
+  }
+  $("ifix-medida").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    IFIX_MED = b.dataset.m; botoesIfix(); desenharIfix();
+  });
+  $("ifix-periodo").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    IFIX_PER = b.dataset.p; botoesIfix(); desenharIfix();
+  });
+  $("ifix-cart").addEventListener("click", function (ev) {
+    var tr = ev.target.closest("tr");
+    if (!tr || !tr.dataset.t || !BASE || !BASE.fiis[tr.dataset.t] || !cliqueSimples(ev)) return;
+    ev.preventDefault();
+    abrir(tr.dataset.t); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   Promise.all([
     fetch("fiis.json").then(function (r) { return r.json(); }),
     fetch("historico.json").then(function (r) { return r.json(); }).catch(function () { return {}; }),
@@ -1206,6 +1398,9 @@
     var pedido = tickerDaUrl();
     if (BASE.fiis[pedido]) abrir(pedido);
     else { PRIMEIRA = false; mostrarLista(false); }
+    fetch("ifix.json").then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.atual && d.nivel) montarIfix(d); })
+      .catch(function () { /* sem IFIX, a lista segue sozinha */ });
   }).catch(function () {
     $("conteudo").innerHTML = '<div class="carregando">Não consegui carregar a base de FIIs.</div>';
   });
@@ -1248,7 +1443,7 @@
     render();
   });
   window.addEventListener("resize", function () {
-    if (!ATUAL) return;
+    if (!ATUAL) { desenharIfix(); return; }
     grafPreco();
     if (ABA === "ren") abaAtual();
     if (HIST_ABERTO) desenharHist();
