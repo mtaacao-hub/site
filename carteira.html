@@ -108,6 +108,16 @@
   button.x{background:none;border:0;color:var(--ink-3);cursor:pointer;font-size:1rem;
     line-height:1;padding:0 4px}
   button.x:hover{color:var(--vermelho)}
+  /* editar / excluir nas linhas das tabelas */
+  button.lnk{background:none;border:0;padding:2px 4px;cursor:pointer;font-family:var(--font);
+    font-size:.74rem;font-weight:600;color:var(--gold-ink);white-space:nowrap}
+  button.lnk:hover{text-decoration:underline}
+  button.lnk.del{color:var(--vermelho)}
+  td.acoes-linha{white-space:nowrap;text-align:right}
+  tr.destaque td{background:#FFF6DB}
+  .dica-preco{font-size:.78rem;color:var(--ink-2);margin-top:9px}
+  .dica-preco button.lnk{font-size:.78rem}
+  .lancar.editando{border-color:var(--gold);box-shadow:0 0 0 2px #C9A22733}
 
   /* ---------- composicao ---------- */
   .barras{display:flex;flex-direction:column;gap:9px}
@@ -188,6 +198,7 @@
       <div class="campo num"><label for="f-preco" id="l-preco">Preço (R$)</label>
         <input id="f-preco" type="number" min="0" step="0.01" placeholder="58,20"></div>
       <button class="acao" id="b-add">Adicionar</button>
+      <button class="acao leve" id="b-cancelar" hidden>Cancelar</button>
       <button class="acao leve" id="b-exemplo">Carteira de exemplo</button>
       <button class="acao leve" id="b-exportar">Exportar</button>
       <button class="acao leve" id="b-importar">Importar</button>
@@ -223,6 +234,7 @@
         <input id="rf-resg" type="number" min="0" step="0.01" placeholder="5.000"></div>
       <div class="campo chk"><input type="checkbox" id="rf-tudo"><label for="rf-tudo">Resgate total</label></div>
     </div>
+    <div class="dica-preco" id="dica-preco" hidden></div>
     <div class="erro" id="erro" hidden></div>
   </div>
 
@@ -872,16 +884,18 @@
         "<td>" + num(p.atual) + "</td>" +
         "<td>" + sinal(p.lucro) + "</td>" +
         "<td>" + (p.custo && p.lucro !== null && p.lucro !== undefined ? sinal(p.lucro / p.custo * 100, 1, "%") : "—") + "</td>" +
-        "<td>" + brl(peso, 1) + "%</td></tr>";
+        "<td>" + brl(peso, 1) + '%</td><td class="acoes-linha">' +
+        '<button class="lnk" data-edpos="' + esc(p.ticker) + '">Editar</button>' +
+        '<button class="lnk del" data-delpos="' + esc(p.ticker) + '">Excluir</button></td></tr>';
     }).join("");
     var tabela = '<h2 class="sec">Posições</h2><div class="quadro"><table>' +
       "<thead><tr><th>Ativo</th><th>Qtd</th><th>Preço médio</th><th>Cotação</th>" +
-      "<th>Valor hoje</th><th>Resultado</th><th>%</th><th>Peso</th></tr></thead>" +
+      "<th>Valor hoje</th><th>Resultado</th><th>%</th><th>Peso</th><th></th></tr></thead>" +
       "<tbody>" + linhas + "</tbody>" +
       "<tfoot><tr><td>Total</td><td></td><td></td><td></td><td>" + brl(totalAtual) +
       "</td><td>" + sinal(lucro) + "</td><td>" +
       (totalCusto ? sinal(lucro / totalCusto * 100, 1, "%") : "") +
-      "</td><td>100,0%</td></tr></tfoot></table></div>";
+      "</td><td>100,0%</td><td></td></tr></tfoot></table></div>";
 
     // ---- proventos ----
     var comProv = abertas.filter(function (p) { return p.proventos; })
@@ -941,18 +955,21 @@
     }
 
     // ---- lancamentos ----
-    var lanc = '<h2 class="sec">Operações lançadas</h2><div class="quadro"><table>' +
+    var lanc = '<h2 class="sec" id="sec-ops">Operações lançadas</h2><div class="quadro"><table>' +
       "<thead><tr><th>Data</th><th>Ativo</th><th>Op.</th><th>Qtd</th>" +
       "<th>Preço</th><th>Total</th><th></th></tr></thead><tbody>" +
       OPS.map(function (o, i) {
-        return "<tr><td>" + esc(o.data || "—") + "</td><td>" + esc(rotulo(o.ticker, classeDe(o))) + "</td>" +
+        return '<tr data-t="' + esc(o.ticker) + '"' + (i === EDIT ? ' class="destaque"' : "") + "><td>" +
+          esc(o.data || "—") + "</td><td>" + esc(rotulo(o.ticker, classeDe(o))) + "</td>" +
           "<td>" + (classeDe(o) === "RF" ? (o.op === "C" ? "Aplicação" : "Resgate") :
                     o.op === "C" ? "Compra" : "Venda") + "</td>" +
           (classeDe(o) === "RF" ? '<td class="na">—</td><td class="na">—</td>' :
           "<td>" + brl(o.qtd, classeDe(o) === "A" ? 0 : 2) + "</td><td>" +
           brl(o.preco, classeDe(o) === "FI" ? 6 : 2) + "</td>") +
           "<td>" + brl(o.qtd * o.preco) + "</td>" +
-          '<td><button class="x" data-i="' + i + '" aria-label="Remover">&times;</button></td></tr>';
+          '<td class="acoes-linha">' + (classeDe(o) === "RF" && o.op === "V" ? "" :
+            '<button class="lnk" data-ed="' + i + '">Editar</button>') +
+          '<button class="lnk del" data-del="' + i + '">Excluir</button></td></tr>';
       }).join("") + "</tbody></table></div>";
 
     var temAcoes = abertas.some(function (p) { return p.classe === "A"; });
@@ -1552,6 +1569,7 @@
     if (!RF.ok) return erroForm(RF.erro ? "A base do CDI e do IPCA não carregou." : "Carregando CDI e IPCA…");
     var data = $("f-data").value || HOJE;
     if ($("f-op").value === "V") {
+      if (EDIT !== null) return erroForm("Uma aplicação não vira resgate: exclua a aplicação e lance o resgate.");
       var id = $("rf-titulo").value, tr = id && tituloRF(id);
       if (!tr) return erroForm("Escolha o título a resgatar.");
       if (data < tr.data) return erroForm("O resgate é anterior à aplicação.");
@@ -1576,8 +1594,10 @@
     if (rf.venc <= data) return erroForm("O vencimento tem que ser depois da aplicação.");
     if (!(valor > 0)) return erroForm("Informe o valor aplicado.");
     if (!rf.onde) rf.onde = rf.emissor;
-    var novo = "RF-" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-    OPS.push({ data: data, ticker: novo, classe: "RF", op: "C", qtd: valor, preco: 1, rf: rf });
+    // editando: o titulo mantem o id (os resgates dele apontam para ele)
+    var novo = EDIT !== null && OPS[EDIT] && OPS[EDIT].classe === "RF" ? OPS[EDIT].ticker :
+      "RF-" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    gravarOp({ data: data, ticker: novo, classe: "RF", op: "C", qtd: valor, preco: 1, rf: rf });
     ["rf-emissor", "rf-onde", "rf-taxa", "rf-venc", "rf-valor"].forEach(function (k) { $(k).value = ""; });
     $("rf-liq").checked = false;
     erroForm(null); salvar(); ajustarRF();
@@ -1635,10 +1655,11 @@
     if (!erro && !(p > 0)) erro = "Preço tem que ser maior que zero.";
     if (erro) { $("erro").textContent = erro; $("erro").hidden = false; return; }
     $("erro").hidden = true;
-    OPS.push({ data: $("f-data").value || new Date().toISOString().slice(0, 10),
+    gravarOp({ data: $("f-data").value || new Date().toISOString().slice(0, 10),
                ticker: t, classe: classe, op: $("f-op").value, qtd: q, preco: p });
     $("f-qtd").value = ""; $("f-preco").value = ""; $("f-ticker").value = "";
     delete $("f-ticker").dataset.chave;
+    atualizarDica();
     $("f-ticker").focus();
     salvar();
   }
@@ -1707,6 +1728,7 @@
   function mostrarSugestoes() {
     var el = $("sugestoes"), txt = $("f-ticker").value;
     delete $("f-ticker").dataset.chave;
+    if ($("f-classe").value === "FI") atualizarDica();
     if ($("f-classe").value !== "FI" || txt.trim().length < 2) { el.hidden = true; return; }
     if (!FUNDOS.lista) {
       el.innerHTML = '<div class="vazio" style="padding:12px">' +
@@ -1731,7 +1753,9 @@
     $("sugestoes").hidden = true;
     // sugere a cota do dia, se a data lancada e a da ultima cota
     var ca = FUNDOS.atual && FUNDOS.atual[f.chave];
-    if (ca && $("f-data").value === ca[0] && !$("f-preco").value) $("f-preco").value = ca[1];
+    if (ca && ($("f-data").value || HOJE) >= ca[0] && !$("f-preco").value) $("f-preco").value = ca[1];
+    atualizarDica();
+    carregarLotes([f.chave]).then(atualizarDica);
     $("f-qtd").focus();
   }
   function fundoEscolhido(bruto) {
@@ -1767,17 +1791,167 @@
     setTimeout(function () { $("sugestoes").hidden = true; }, 150);
   });
   $("f-classe").addEventListener("change", ajustarClasse);
+
+  // ---------- dica de preco ----------
+  // o ultimo preco que a base tem do ativo escolhido, com um "usar" que
+  // preenche o campo. Operacao antiga: o preco e o da data, que esta na nota
+  // de corretagem ou no extrato -- no fundo, a cota de fim de mes ajuda a
+  // conferir a ordem de grandeza (ninguem sabe de cabeca que a cota e R$ 90)
+  function cotaFimDeMes(k, mes) {
+    var l = FUNDOS.lotes[k.slice(0, 3)], s = l && l[k];
+    if (!s) return null;
+    var a0 = +s[0].slice(0, 4), m0 = +s[0].slice(5, 7);
+    var i = (+mes.slice(0, 4) - a0) * 12 + (+mes.slice(5, 7) - m0);
+    return i >= 0 && i < s[1].length ? s[1][i] : null;
+  }
+  function mesAntes(mes) {
+    var a = +mes.slice(0, 4), m = +mes.slice(5, 7) - 1;
+    if (!m) { a--; m = 12; }
+    return a + "-" + (m < 10 ? "0" : "") + m;
+  }
+  var MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  function mesBR(mes) { return MES_CURTO[+mes.slice(5, 7) - 1] + "/" + mes.slice(0, 4); }
+  function usar(v, casas) {
+    return ' <button type="button" class="lnk" data-usar="' + v + '">usar</button>';
+  }
+  function atualizarDica() {
+    var el = $("dica-preco"), c = $("f-classe").value, data = $("f-data").value || HOJE;
+    var bruto = ($("f-ticker").value || "").trim(), h = "";
+    if (c === "FI") {
+      var k = $("f-ticker").dataset.chave, ca = k && FUNDOS.atual && FUNDOS.atual[k];
+      if (ca) {
+        h = "Última cota: <b>R$ " + brl(ca[1], 6) + "</b> em " + dmy(ca[0]) + usar(ca[1]);
+        if (data < ca[0]) {
+          var m1 = mesAntes(data.slice(0, 7)), m2 = data.slice(0, 7);
+          var v1 = cotaFimDeMes(k, m1), v2 = m2 < ca[0].slice(0, 7) ? cotaFimDeMes(k, m2) : null;
+          if (v1 || v2) h += " · perto da data da operação: " + [v1 && "fim de " + mesBR(m1) + " R$ " + brl(v1, 6) + usar(v1),
+            v2 && "fim de " + mesBR(m2) + " R$ " + brl(v2, 6) + usar(v2)].filter(Boolean).join(", ") +
+            " — a cota exata do dia está no extrato";
+        }
+      }
+    } else if (c === "TD") {
+      var nome = tituloPorNome(bruto), t = nome && TESOURO[nome];
+      if (t) {
+        var compra = $("f-op").value === "C", v = compra ? t.pu_compra : t.pu_venda;
+        if (v) h = (compra ? "Preço de compra" : "Preço de venda (resgate)") + " em " + dmy(t.data) +
+          ": <b>R$ " + brl(v, 2) + "</b>" + usar(v) +
+          (data < t.data ? " — numa operação antiga, vale o preço do extrato do Tesouro Direto" : "");
+        else if (!t.vivo) h = "Título fora de venda: use o preço do extrato.";
+      }
+    } else if (c === "A") {
+      var tk = bruto.toUpperCase(), d = DADOS[tk];
+      if (d && d.mercado && d.mercado.preco)
+        h = "Fechamento de " + esc(tk) + " em " + dmy(d.mercado.data) + ": <b>R$ " + brl(d.mercado.preco, 2) + "</b>" +
+          usar(d.mercado.preco) + (data < d.mercado.data ? " — numa operação antiga, vale o preço da nota de corretagem" : "");
+    }
+    el.innerHTML = h; el.hidden = !h;
+  }
+  $("dica-preco").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-usar]");
+    if (b) { $("f-preco").value = b.dataset.usar; $("f-preco").focus(); }
+  });
+  ["f-data", "f-op", "f-classe"].forEach(function (id) { $(id).addEventListener("change", atualizarDica); });
+  ["input", "change"].forEach(function (ev) {
+    $("f-ticker").addEventListener(ev, function () { if ($("f-classe").value !== "FI") atualizarDica(); });
+  });
+  // fundo: com a cota de fim de mes, a dica fica mais util -- carrega o lote
+  // quando a data muda
+  $("f-data").addEventListener("change", function () {
+    var k = $("f-ticker").dataset.chave;
+    if ($("f-classe").value === "FI" && k) carregarLotes([k]).then(atualizarDica);
+  });
   $("b-add").addEventListener("click", adicionar);
   ["f-ticker", "f-qtd", "f-preco", "rf-valor", "rf-resg", "rf-taxa"].forEach(function (id) {
     $(id).addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") adicionar();
     });
   });
+  // ---------- editar e excluir ----------
+  // EDIT = indice em OPS da operacao carregada no formulario (null = lancando
+  // uma nova). Excluir sempre sai da edicao: o indice muda com o splice
+  var EDIT = null;
+  function opsDe(t) { var r = []; OPS.forEach(function (o, i) { if (o.ticker === t) r.push(i); }); return r; }
+  function excluirOps(idx, pergunta) {
+    if (!idx.length || !confirm(pergunta)) return;
+    fimEdicao();
+    var fora = {}; idx.forEach(function (i) { fora[i] = true; });
+    OPS = OPS.filter(function (o, i) { return !fora[i]; });
+    salvar(); ajustarRF();
+  }
+  function descOp(o) {
+    var c = classeDe(o);
+    return (c === "RF" ? (o.op === "C" ? "aplicação" : "resgate") : o.op === "C" ? "compra" : "venda") +
+      " de " + rotulo(o.ticker, c) + " em " + dmy(o.data);
+  }
+  function editar(i) {
+    var o = OPS[i], c = classeDe(o);
+    if (!o || (c === "RF" && o.op === "V")) return;
+    $("f-classe").value = c; ajustarClasse();
+    $("f-data").value = o.data || HOJE;
+    $("f-op").value = o.op;
+    if (c === "RF") {
+      $("rf-tipo").value = o.rf.tipo; $("rf-emissor").value = o.rf.emissor; $("rf-onde").value = o.rf.onde;
+      $("rf-idx").value = o.rf.idx; $("rf-taxa").value = o.rf.taxa; $("rf-venc").value = o.rf.venc || "";
+      $("rf-liq").checked = !!o.rf.liq; $("rf-valor").value = o.qtd;
+    } else {
+      var f = c === "FI" && fundoDe(o.ticker);
+      $("f-ticker").value = f ? f.nome : o.ticker;
+      if (c === "FI") $("f-ticker").dataset.chave = o.ticker;
+      $("f-qtd").value = o.qtd; $("f-preco").value = o.preco;
+    }
+    ajustarRF();
+    EDIT = i;
+    $("b-add").textContent = "Salvar alteração";
+    $("b-cancelar").hidden = false;
+    document.querySelector(".lancar h2").textContent = "Editando a " + descOp(o);
+    document.querySelector(".lancar").classList.add("editando");
+    erroForm(null); atualizarDica(); render();
+    document.querySelector(".lancar").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function fimEdicao() {
+    if (EDIT === null) return;
+    EDIT = null;
+    $("b-add").textContent = "Adicionar";
+    $("b-cancelar").hidden = true;
+    document.querySelector(".lancar h2").textContent = "Lançar operação";
+    document.querySelector(".lancar").classList.remove("editando");
+  }
+  // grava a operacao do formulario: no lugar da que esta em edicao, ou nova
+  function gravarOp(o) {
+    if (EDIT !== null && OPS[EDIT]) OPS[EDIT] = o; else OPS.push(o);
+    fimEdicao();
+  }
+  $("b-cancelar").addEventListener("click", function () {
+    fimEdicao();
+    ["f-ticker", "f-qtd", "f-preco", "rf-emissor", "rf-onde", "rf-taxa", "rf-venc", "rf-valor"]
+      .forEach(function (k) { $(k).value = ""; });
+    delete $("f-ticker").dataset.chave;
+    erroForm(null); atualizarDica(); render();
+  });
   $("conteudo").addEventListener("click", function (ev) {
-    var b = ev.target.closest("button.x");
+    var b = ev.target.closest("button.lnk");
     if (!b) return;
-    OPS.splice(parseInt(b.dataset.i, 10), 1);
-    salvar();
+    var d = b.dataset;
+    if (d.ed !== undefined) editar(+d.ed);
+    else if (d.del !== undefined) {
+      var i = +d.del, o = OPS[i];
+      // aplicacao de renda fixa leva junto os resgates dela (mesmo id)
+      var idx = classeDe(o) === "RF" && o.op === "C" ? opsDe(o.ticker) : [i];
+      excluirOps(idx, "Excluir a " + descOp(o) + "?" +
+        (idx.length > 1 ? " Os " + (idx.length - 1) + " resgates dela também saem." : ""));
+    } else if (d.delpos !== undefined) {
+      var idp = opsDe(d.delpos);
+      excluirOps(idp, "Excluir a posição em " + rotulo(d.delpos, classeDe(OPS[idp[0]])) + "? " +
+        (idp.length > 1 ? "Saem as " + idp.length + " operações lançadas dela." : "Sai a operação lançada dela."));
+    } else if (d.edpos !== undefined) {
+      var ide = opsDe(d.edpos).filter(function (j) { return !(classeDe(OPS[j]) === "RF" && OPS[j].op === "V"); });
+      if (ide.length === 1 && opsDe(d.edpos).length === 1) return editar(ide[0]);
+      // varias operacoes: leva ate a lista com as dela marcadas
+      [].forEach.call(document.querySelectorAll("#conteudo tr[data-t]"), function (tr) {
+        tr.classList.toggle("destaque", tr.dataset.t === d.edpos); });
+      var alvo = document.querySelector('#conteudo tr[data-t="' + d.edpos.replace(/"/g, "") + '"]');
+      (alvo || $("sec-ops")).scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   });
   $("b-exemplo").addEventListener("click", function () {
     // posicoes plausiveis so pra mostrar a tela funcionando; o usuario apaga
