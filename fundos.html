@@ -203,7 +203,7 @@
     }).join("") : '<div class="vazio" style="padding:12px">Nenhum fundo com esse nome ou CNPJ.</div>';
     el.hidden = false;
   }
-  function escolher(f) { $("busca").value = ""; $("sugestoes").hidden = true; abrir(f.chave); }
+  function escolher(f) { $("busca").value = ""; $("sugestoes").hidden = true; abrir(f.chave, true); }
   $("busca").addEventListener("input", mostrarSugestoes);
   $("busca").addEventListener("keydown", function (ev) {
     if ($("sugestoes").hidden || !SUG.length) return;
@@ -269,11 +269,15 @@
   }
 
   // ---------- pagina ----------
-  function abrir(k) {
+  function abrir(k, novo) {
     EST.chave = k;
     // endereco canonico ?c=CHAVE (o mesmo esquema de acoes.html?t=); link
     // interno "#CHAVE" cai no hashchange e e reescrito para ele aqui
-    try { history.replaceState(null, "", location.pathname + "?c=" + encodeURIComponent(k)); } catch (e) {}
+    // `novo` (busca): entrada nova no historico, para o voltar funcionar; o
+    // link "#CHAVE" ja criou a dele, e no voltar (popstate) o endereco ja
+    // e o certo -- nesses so reescreve
+    var url = location.pathname + "?c=" + encodeURIComponent(k);
+    try { history[novo && chaveDoEndereco() !== k ? "pushState" : "replaceState"](null, "", url); } catch (e) {}
     var f = B.idx[k];
     if (!f) { $("conteudo").innerHTML = '<div class="vazio">Fundo não encontrado na base.</div>'; return; }
     $("conteudo").innerHTML = '<div class="vazio">Carregando ' + esc(nomeCurto(f.nome)) + "…</div>";
@@ -574,6 +578,19 @@
     var k = decodeURIComponent((location.hash || "").slice(1));
     if (k && k !== EST.chave && B.idx && B.idx[k]) abrir(k);
   });
+  // voltar/avancar do navegador: o endereco muda sem recarregar a pagina
+  window.addEventListener("popstate", function () {
+    var k = chaveDoEndereco();
+    if (k && k !== EST.chave && B.idx && B.idx[k]) abrir(k);
+  });
+  // fundos.html?c=CNPJ (com ou sem pontuacao) ou #CNPJ
+  function chaveDoEndereco() {
+    var q = (location.search.match(/[?&]c=([^&]+)/) || [])[1];
+    var h = location.hash ? decodeURIComponent(location.hash.slice(1)) :
+      q ? decodeURIComponent(q).replace(/[^\dA-Za-z-]/g, "") : "";
+    if (h && B.idx && !B.idx[h] && B.idx[h.replace(/\D/g, "")]) h = h.replace(/\D/g, "");
+    return h;
+  }
 
   // ---------- carga ----------
   Promise.all([json("fundos/indice.json"), json("fundos/atual.json"), json("benchmarks.json")]).then(function (r) {
@@ -589,10 +606,7 @@
     for (var k in cs) at[k] = typeof cs[k] === "number" ? [dt, cs[k]] : cs[k];
     B.atual = at; B.data = dt;
     B.bench = r[2] && r[2].series;
-    // fundos.html?c=CNPJ (com ou sem pontuacao) ou #CNPJ
-    var q = (location.search.match(/[?&]c=([^&]+)/) || [])[1];
-    var h = q ? decodeURIComponent(q).replace(/[^\dA-Za-z-]/g, "") : decodeURIComponent((location.hash || "").slice(1));
-    if (h && !idx[h] && idx[h.replace(/\D/g, "")]) h = h.replace(/\D/g, "");
+    var h = chaveDoEndereco();
     if (h && idx[h]) abrir(h);
     else $("conteudo").innerHTML = '<div class="vazio">Busque um fundo pelo nome ou CNPJ. São ' +
       brl(B.lista.length, 0) + " fundos da CVM (os exclusivos, de um investidor só, ficam fora — menos os de previdência).</div>";
