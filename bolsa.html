@@ -64,6 +64,9 @@
   .notas{color:var(--ink-2);font-size:.8rem;line-height:1.6;max-width:820px}
   .notas b{color:var(--ink)}
   .erro{color:var(--vermelho)}
+  h2.secao{font-size:1.35rem;font-weight:800;margin:44px 0 4px;padding-top:26px;border-top:1px solid var(--line)}
+  .atalho{font-size:.8rem;color:var(--gold-ink);font-weight:600;text-decoration:none}
+  .atalho:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -72,7 +75,7 @@
   <h1>P/L da bolsa</h1>
   <p class="sub">Preço sobre lucro do Ibovespa e de todas as empresas listadas, semana a semana desde 2010.
     O <b>mercado</b> inclui as empresas que depois saíram da bolsa. Sem elas, o histórico mostraria
-    só as sobreviventes.</p>
+    só as sobreviventes. <a class="atalho" id="atalho-b" href="#buffett" hidden>Indicador Buffett ↓</a></p>
 
   <div class="cartoes" id="cartoes"></div>
 
@@ -95,6 +98,23 @@
 
   <div class="tabela"><table id="tabela"></table></div>
   <div class="notas" id="notas"></div>
+
+  <section id="buffett" hidden>
+    <h2 class="secao">Indicador Buffett</h2>
+    <p class="sub">Valor de mercado de todas as empresas listadas dividido pelo PIB do Brasil dos últimos
+      12 meses, semana a semana desde <span id="b-desde">2013</span>. Mede o tamanho da bolsa em relação
+      à economia, sem depender do lucro das empresas.</p>
+    <div class="cartoes" id="cartoes-b"></div>
+    <div class="grafico">
+      <div class="area">
+        <canvas id="chart-b"></canvas>
+        <div class="dica" id="dica-b" hidden></div>
+      </div>
+    </div>
+    <p class="titulo-tabela" id="titulo-tabela-b"></p>
+    <div class="tabela"><table id="tabela-b"></table></div>
+    <div class="notas" id="notas-b"></div>
+  </section>
 </div>
 <script>
 (function () {
@@ -330,18 +350,155 @@
     desenhar();
   }
 
+  // ---- INDICADOR BUFFETT: valor de mercado do mercado inteiro / PIB de 12
+  // meses. DADOS.buffett.semanas = [[data, %, valor de mercado R$ bi, PIB R$ bi]]
+  var GB = null;
+  function semanasB() { return (DADOS.buffett.semanas || []).filter(function (r) { return r[1] !== null; }); }
+  function mediaB() {
+    var s = semanasB(), soma = 0;
+    s.forEach(function (r) { soma += r[1]; });
+    return s.length ? soma / s.length : null;
+  }
+  function pct(v, c) { return v === null || v === undefined ? "—" : num(v, c) + "%"; }
+  function dataBR(iso) { return iso ? iso.split("-").reverse().join("/") : "—"; }
+  function mesBR(am) {
+    var n = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    return am ? n[+am.slice(5, 7) - 1] + "/" + am.slice(0, 4) : "—";
+  }
+
+  function desenharB() {
+    var B = DADOS.buffett, canvas = $("chart-b"), dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var p = semanasB().map(function (r) { return [tempo(r[0]), r[1], r[0], r[2], r[3]]; });
+    if (!p.length) return;
+    var t0 = p[0][0], t1 = p[p.length - 1][0], maxv = 0, hoje = B.atual ? B.atual.pct : null;
+    p.forEach(function (q) { if (q[1] > maxv) maxv = q[1]; });
+    if (hoje > maxv) maxv = hoje;
+    var topo = Math.ceil(maxv / 10) * 10;
+    var L = 40, R = 14, T = 14, Bx = 26, W = w - L - R, H = h - T - Bx;
+    function X(t) { return L + (t - t0) / (t1 - t0) * W; }
+    function Y(v) { return T + H - v / topo * H; }   // eixo parte do zero
+    ctx.font = "11px Poppins, Arial"; ctx.fillStyle = cor("--ink-3"); ctx.strokeStyle = cor("--line");
+    ctx.lineWidth = 1;
+    for (var g = 0; g <= topo; g += 10) {
+      ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(w - R, Y(g)); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(g + "%", L - 6, Y(g) + 4);
+    }
+    ctx.textAlign = "center";
+    var a0 = new Date(t0).getFullYear(), a1 = new Date(t1).getFullYear();
+    var passo = W / (a1 - a0 + 1) < 34 ? 2 : 1;
+    for (var a = a0; a <= a1; a++) {
+      var x = X(Date.parse(a + "-01-01T12:00:00"));
+      if (x < L) continue;
+      ctx.beginPath(); ctx.moveTo(x, T + H); ctx.lineTo(x, T + H + 4); ctx.stroke();
+      if ((a - a0) % passo === 0) ctx.fillText("’" + String(a).slice(2), x + 14, h - 8);
+    }
+    ctx.strokeStyle = cor("--ink"); ctx.lineWidth = 1.8; ctx.lineJoin = "round"; ctx.beginPath();
+    p.forEach(function (q, i) { if (i) ctx.lineTo(X(q[0]), Y(q[1])); else ctx.moveTo(X(q[0]), Y(q[1])); });
+    ctx.stroke();
+    var m = mediaB();
+    if (m !== null) {
+      ctx.strokeStyle = cor("--gold"); ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(L, Y(m)); ctx.lineTo(w - R, Y(m)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = "600 11px Poppins, Arial"; ctx.textAlign = "left";
+      var txt = "média desde " + a0 + ": " + pct(m), lw = ctx.measureText(txt).width;
+      ctx.fillStyle = cor("--card"); ctx.globalAlpha = 0.92;
+      ctx.fillRect(L + 3, Y(m) - 17, lw + 8, 15); ctx.globalAlpha = 1;
+      ctx.fillStyle = cor("--gold-ink"); ctx.fillText(txt, L + 7, Y(m) - 6);
+      ctx.font = "11px Poppins, Arial";
+    }
+    if (hoje !== null && hoje !== undefined) {
+      ctx.fillStyle = cor("--ink"); ctx.beginPath(); ctx.arc(X(t1), Y(hoje), 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cor("--ink-2"); ctx.textAlign = "right"; ctx.fillText("hoje", X(t1), T - 2);
+    }
+    GB = { p: p, X: X, L: L, R: R, w: w };
+  }
+
+  function dicaB(ev) {
+    if (!GB) return;
+    var box = $("chart-b").getBoundingClientRect(), mx = ev.clientX - box.left;
+    if (mx < GB.L || mx > GB.w - GB.R) { $("dica-b").hidden = true; return; }
+    var melhor = null, dist = Infinity;
+    GB.p.forEach(function (q) { var d = Math.abs(GB.X(q[0]) - mx); if (d < dist) { dist = d; melhor = q; } });
+    if (!melhor) return;
+    var el = $("dica-b");
+    el.innerHTML = "<b>" + dataBR(melhor[2]) + "</b>" + pct(melhor[1]) + " do PIB<br>" +
+      "valor de mercado R$ " + num(melhor[3] / 1000, 2) + " tri<br>PIB 12 meses R$ " + num(melhor[4] / 1000, 2) + " tri";
+    el.hidden = false;
+    el.style.left = Math.min(Math.max(GB.X(melhor[0]) + 10, 0), box.width - el.offsetWidth - 4) + "px";
+  }
+
+  function buffett() {
+    var B = DADOS.buffett;
+    if (!B || !semanasB().length) return;
+    $("buffett").hidden = false; $("atalho-b").hidden = false;
+    $("b-desde").textContent = B.desde;
+    var s = semanasB(), m = mediaB(), at = B.atual || {}, mn = s[0], mx = s[0];
+    s.forEach(function (r) { if (r[1] < mn[1]) mn = r; if (r[1] > mx[1]) mx = r; });
+    var contra = (at.pct !== null && at.pct !== undefined && m)
+      ? ((at.pct / m - 1) * 100 < 0 ? num(-(at.pct / m - 1) * 100, 0) + "% abaixo" : num((at.pct / m - 1) * 100, 0) + "% acima") + " da média"
+      : "";
+    $("cartoes-b").innerHTML = [
+      ["Hoje", pct(at.pct), "R$ " + num(at.valor_mercado / 1e12, 2) + " tri de valor de mercado · " + contra],
+      ["Média desde " + B.desde, pct(m), "média das " + s.length + " semanas"],
+      ["Mínima", pct(mn[1]), "semana de " + dataBR(mn[0])],
+      ["Máxima", pct(mx[1]), "semana de " + dataBR(mx[0])]
+    ].map(function (c) {
+      return '<div class="cartao"><div class="rot">' + c[0] + '</div><div class="v">' + c[1] +
+             '</div><div class="n">' + c[2] + "</div></div>";
+    }).join("");
+
+    function linha(rot, fech, sem, vm, pib, cls) {
+      sem = sem || {};
+      return "<tr" + (cls ? ' class="' + cls + '"' : "") + "><td>" + rot + '</td><td class="sep">' + pct(fech) +
+        "</td><td>" + pct(sem.min) + "</td><td>" + pct(sem.max) + "</td><td>" + pct(sem.media) +
+        '</td><td class="sep">' + num(vm / 1e12, 2) + "</td><td>" + num(pib / 1e12, 2) + "</td></tr>";
+    }
+    var linhas = [linha("Atual", at.pct, at.semanal, at.valor_mercado, at.pib, "atual")];
+    Object.keys(B.anos || {}).sort().reverse().forEach(function (y) {
+      var a = B.anos[y];
+      linhas.push(linha(y, a.fechamento, a, a.valor_mercado, a.pib));
+    });
+    $("tabela-b").innerHTML = '<thead><tr><th>Ano</th><th class="sep">Fech.</th><th>Mín.</th><th>Máx.</th>' +
+      '<th>Média</th><th class="sep">Valor de mercado (R$ tri)</th><th>PIB 12 meses (R$ tri)</th></tr></thead><tbody>' +
+      linhas.join("") + "</tbody>";
+    $("titulo-tabela-b").textContent = "Indicador Buffett — fechamento, mínima, máxima e média das semanas do ano" +
+      (at.ano_corrente ? " (" + at.ano_corrente + " até hoje)" : "");
+    $("notas-b").innerHTML =
+      "<p><b>Indicador Buffett</b> é o valor de mercado de todas as empresas listadas dividido pelo PIB. " +
+      "Leva o nome de Warren Buffett, que o citou em 2001 como medida do tamanho da bolsa diante da economia.</p>" +
+      "<p><b>O valor de mercado é o mesmo do P/L do mercado</b>, acima: preço do último pregão da semana × " +
+      "ações do balanço, contando as empresas que depois saíram da bolsa. O <b>PIB</b> é o acumulado em 12 " +
+      "meses a preços correntes, do Banco Central (série 4382 do SGS), no mês de cada semana. Nos meses que o " +
+      "Banco Central ainda não publicou vale o último disponível: o ponto de hoje usa o PIB até " +
+      mesBR(at.pib_mes) + ".</p>" +
+      "<p><b>Começa em " + B.desde + "</b> porque antes disso a base não tem o balanço de dezenas de empresas " +
+      "que negociavam (65 em 2010), e o valor de mercado somado fica abaixo do total da bolsa.</p>" +
+      "<p><b>Comparar com outros países pede cuidado.</b> No Brasil poucas empresas têm ações em bolsa, e boa " +
+      "parte da economia (empresas fechadas, estatais sem ações listadas) fica fora do numerador. Por isso o " +
+      "número daqui fica bem abaixo do americano, e a diferença sozinha não diz nada sobre preço.</p>" +
+      "<p>Fontes: DFP/ITR da CVM, COTAHIST da B3 e SGS do Banco Central.</p>";
+    desenharB();
+  }
+
   document.querySelectorAll(".controles button").forEach(function (b) {
     b.addEventListener("click", function () {
       document.querySelectorAll(".controles button").forEach(function (x) { x.classList.remove("ativo"); });
       b.classList.add("ativo"); MEDIDA = b.getAttribute("data-m"); desenhar(); tabela(); cartoes();
     });
   });
-  window.addEventListener("resize", function () { if (DADOS) desenhar(); });
+  window.addEventListener("resize", function () { if (DADOS) { desenhar(); if (GB) desenharB(); } });
   $("chart").addEventListener("mousemove", dica);
   $("chart").addEventListener("mouseleave", function () { $("dica").hidden = true; });
+  $("chart-b").addEventListener("mousemove", dicaB);
+  $("chart-b").addEventListener("mouseleave", function () { $("dica-b").hidden = true; });
 
   fetch("bolsa.json").then(function (r) { return r.json(); }).then(function (d) {
-    DADOS = d; montar();
+    DADOS = d; montar(); buffett();
   }).catch(function () {
     $("cartoes").innerHTML = '<p class="erro">Não foi possível carregar bolsa.json.</p>';
   });
