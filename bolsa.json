@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-02T21:32:48",
+ "gerado_em": "2026-12-02T21:59:33",
  "metodo": {
   "pl": "soma do valor de mercado / soma do lucro do controlador",
   "pl_mediana": "mediana dos P/L positivos, empresa a empresa",
@@ -18484,7 +18484,7 @@
     "media": 38.0,
     "semanas": 53,
     "fechamento": 39.0,
-    "valor_mercado": 2079898681378.0,
+    "valor_mercado": 2079626488607.0,
     "pib": 5331619000000
    },
    "2014": {
@@ -18495,7 +18495,7 @@
     "media": 38.6,
     "semanas": 53,
     "fechamento": 34.8,
-    "valor_mercado": 2012995748928.0,
+    "valor_mercado": 2012689859554.0,
     "pib": 5778953000000
    },
    "2015": {
@@ -18505,8 +18505,8 @@
     "max_data": "2015-05-15",
     "media": 34.2,
     "semanas": 53,
-    "fechamento": 29.5,
-    "valor_mercado": 1769435902699.0,
+    "fechamento": 29.4,
+    "valor_mercado": 1760722015154.0,
     "pib": 5995787000000
    },
    "2016": {
@@ -18516,8 +18516,8 @@
     "max_data": "2016-10-28",
     "media": 34.3,
     "semanas": 52,
-    "fechamento": 36.7,
-    "valor_mercado": 2297927899889.0,
+    "fechamento": 36.6,
+    "valor_mercado": 2297514228510.0,
     "pib": 6269328000000
    },
    "2017": {
@@ -18527,8 +18527,8 @@
     "max_data": "2017-10-13",
     "media": 42.2,
     "semanas": 52,
-    "fechamento": 46.3,
-    "valor_mercado": 3045851656653.0,
+    "fechamento": 46.2,
+    "valor_mercado": 3045640505998.0,
     "pib": 6585479000000
    },
    "2018": {
@@ -18538,8 +18538,8 @@
     "max_data": "2018-03-29",
     "media": 48.1,
     "semanas": 52,
-    "fechamento": 50.0,
-    "valor_mercado": 3498604119241.0,
+    "fechamento": 49.9,
+    "valor_mercado": 3497330566778.0,
     "pib": 7004141000000
    },
    "2019": {
@@ -18549,8 +18549,8 @@
     "max_data": "2019-12-27",
     "media": 55.1,
     "semanas": 53,
-    "fechamento": 62.4,
-    "valor_mercado": 4608101894436.0,
+    "fechamento": 62.2,
+    "valor_mercado": 4593830425623.0,
     "pib": 7389131000000
    },
    "2020": {
@@ -18561,7 +18561,7 @@
     "media": 57.7,
     "semanas": 53,
     "fechamento": 70.4,
-    "valor_mercado": 5360346341189.0,
+    "valor_mercado": 5359834847189.0,
     "pib": 7609597000000
    },
    "2021": {
@@ -18571,8 +18571,8 @@
     "max_data": "2021-01-08",
     "media": 64.6,
     "semanas": 52,
-    "fechamento": 51.7,
-    "valor_mercado": 4658417270249.0,
+    "fechamento": 50.9,
+    "valor_mercado": 4585141615846.0,
     "pib": 9012142000000
    },
    "2022": {
@@ -18583,7 +18583,7 @@
     "media": 48.6,
     "semanas": 52,
     "fechamento": 42.3,
-    "valor_mercado": 4265078849942.0,
+    "valor_mercado": 4263055451696.0,
     "pib": 10079676700000
    },
    "2023": {
@@ -18593,8 +18593,8 @@
     "max_data": "2023-12-28",
     "media": 41.2,
     "semanas": 52,
-    "fechamento": 45.0,
-    "valor_mercado": 4924105501995.0,
+    "fechamento": 44.8,
+    "valor_mercado": 4907749015525.0,
     "pib": 10943344700000
    },
    "2024": {
@@ -18604,8 +18604,8 @@
     "max_data": "2024-01-05",
     "media": 40.3,
     "semanas": 53,
-    "fechamento": 35.4,
-    "valor_mercado": 4164290456776.0,
+    "fechamento": 35.2,
+    "valor_mercado": 4147264995017.0,
     "pib": 11779250600000
    },
    "2025": {
@@ -18615,8 +18615,8 @@
     "max_data": "2025-11-14",
     "media": 37.0,
     "semanas": 53,
-    "fechamento": 39.6,
-    "valor_mercado": 5043452562045.0,
+    "fechamento": 38.9,
+    "valor_mercado": 4948966197268.0,
     "pib": 12738565600000
    }
   },
