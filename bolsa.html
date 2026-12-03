@@ -443,7 +443,7 @@
       ? ((at.pct / m - 1) * 100 < 0 ? num(-(at.pct / m - 1) * 100, 0) + "% abaixo" : num((at.pct / m - 1) * 100, 0) + "% acima") + " da média"
       : "";
     $("cartoes-b").innerHTML = [
-      ["Hoje", pct(at.pct), "R$ " + num(at.valor_mercado / 1e12, 2) + " tri de valor de mercado · " + contra],
+      ["Hoje", pct(at.pct), (at.valor_mercado ? "R$ " + num(at.valor_mercado / 1e12, 2) + " tri de valor de mercado · " : "") + contra],
       ["Média desde " + B.desde, pct(m), "média das " + s.length + " semanas"],
       ["Mínima", pct(mn[1]), "semana de " + dataBR(mn[0])],
       ["Máxima", pct(mx[1]), "semana de " + dataBR(mx[0])]
