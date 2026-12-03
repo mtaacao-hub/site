@@ -760,7 +760,14 @@
     if (f.administrador) tags.push("adm.: " + f.administrador);
     if (f.publico && !/GERAL/i.test(f.publico)) tags.push("público: " + f.publico.toLowerCase());
     var alertas = [];
-    if (f.amortizacao_12m && f.preco && f.amortizacao_12m > 0.2 * f.preco)
+    // fundo que paga tudo como amortizacao (FIP: BRZP11, COPN11, NVRP11):
+    // o DY so conta rendimento e sairia 0% sem explicacao
+    var soAmort = !f.rendimento_12m && f.amortizacao_12m > 0 && f.dy_12m === 0;
+    if (soAmort)
+      alertas.push("distribui como amortização: R$ " + brl(f.amortizacao_12m, 2) + " por cota em 12 meses" +
+        (f.preco ? " (" + brl(f.amortizacao_12m / f.preco * 100, 1) + "% da cotação)" : "") +
+        " — o DY conta só rendimento");
+    else if (f.amortizacao_12m && f.preco && f.amortizacao_12m > 0.2 * f.preco)
       alertas.push("amortizou R$ " + brl(f.amortizacao_12m, 2) + " por cota em 12 meses — o DY sobre a cotação de hoje fica distorcido");
     if (f.vacancia_inconsistente) alertas.push("vacância declarada à CVM não confiável");
     var outro = !!f.classe;
@@ -1211,7 +1218,10 @@
       return '<tr data-t="' + x.ticker + '"><td><a class="lk" href="?t=' + encodeURIComponent(x.ticker) + '">' +
         x.ticker + '</a></td><td>' + esc(x.nome) + '</td>' +
         '<td>' + esc(x.tipo || "—") + '</td><td>' + esc(x.segmento || "—") + '</td>' +
-        '<td>' + num(x.preco) + '</td><td>' + num(x.p_vp) + '</td><td>' + num(x.dy_12m, 2, "%") + '</td>' +
+        '<td>' + num(x.preco) + '</td><td>' + num(x.p_vp) + '</td>' +
+        (x.dy_12m === 0 && !x.rendimento_12m && x.amortizacao_12m > 0
+          ? '<td title="distribui como amortização: o DY conta só rendimento">' + num(0, 2, "%") + ' <small class="na">amort.</small></td>'
+          : '<td>' + num(x.dy_12m, 2, "%") + '</td>') +
         '<td>' + num(x.ord.ult) + '</td><td>' + num(x.ord.vacancia, 1, "%") + '</td>' +
         '<td>' + grande(x.valor_mercado) + '</td><td>' + grande(x.volume) + '</td>' +
         '<td>' + inteiro(x.cotistas) + '</td></tr>';

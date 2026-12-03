@@ -513,8 +513,8 @@
     // o que vale para ESTE ETF (o DIVO11, de dividendos, nao distribui)
     var dist = x.distribui === true, rt = x.ret_total || {};
     var notaRet = dist
-      ? "“+ rendim.”: cotação mais os rendimentos distribuídos, reinvestidos. A B3 só mostra os 12 últimos " +
-        "rendimentos, então a coluna começa em " + dataBR(x.dist_desde) + " e cresce daqui em diante."
+      ? "“+ rendim.”: cotação mais os rendimentos distribuídos, reinvestidos. A B3 só mostra os rendimentos " +
+        "do último ano, então a coluna começa em " + dataBR(x.dist_desde) + " e cresce daqui em diante."
       : x.distribui === false
         ? "Este ETF não distribui: o que as ações ou títulos da carteira pagam fica no fundo e já está na cotação."
         : "Só a cotação. A B3 não informa rendimento para este ETF.";
