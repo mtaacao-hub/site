@@ -1711,7 +1711,7 @@
     var partes = [fmtCnpj(f.chave)];
     if (f.classe) partes.push(f.classe);
     if (f.gestor) partes.push(f.gestor);
-    if (f.pl) partes.push("PL R$ " + brl(f.pl / 1e6, 0) + " mi");
+    if (f.pl) partes.push("PL R$ " + (f.pl >= 1e9 ? brl(f.pl / 1e9, 1) + " bi" : brl(f.pl / 1e6, 0) + " mi"));
     if (f.cotistas) partes.push(brl(f.cotistas, 0) + (f.cotistas === 1 ? " cotista" : " cotistas"));
     return partes.join(" · ");
   }

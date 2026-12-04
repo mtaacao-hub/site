@@ -534,7 +534,7 @@
           n++;
           out.push({ g: "Fundos", a: { tipo: "FI", id: f.chave }, t: f.nome, tag: f.tipo,
                      d: fmtCnpj(f.chave) + (f.classe ? " · " + f.classe : "") +
-                        (f.pl ? " · PL R$ " + brl(f.pl / 1e6, 0) + " mi" : "") });
+                        (f.pl ? " · PL R$ " + (f.pl >= 1e9 ? brl(f.pl / 1e9, 1) + " bi" : brl(f.pl / 1e6, 0) + " mi") : "") });
         }
       }
     }
