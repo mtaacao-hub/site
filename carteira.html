@@ -200,9 +200,6 @@
       <button class="acao" id="b-add">Adicionar</button>
       <button class="acao leve" id="b-cancelar" hidden>Cancelar</button>
       <button class="acao leve" id="b-exemplo">Carteira de exemplo</button>
-      <button class="acao leve" id="b-exportar">Exportar</button>
-      <button class="acao leve" id="b-importar">Importar</button>
-      <input type="file" id="f-arquivo" accept="application/json" hidden>
     </div>
     <!-- renda fixa bancaria: EMISSOR (quem deve, e quem o FGC cobre) e ONDE
          ESTA (onde o cliente comprou e ve) sao campos separados de proposito:
@@ -1966,37 +1963,6 @@
                  op: "C", qtd: 4.5, preco: 2210.4 });
     salvar();
   });
-  $("b-exportar").addEventListener("click", function () {
-    // o arquivo e o backup, e tambem o caminho de levar a carteira pra outro
-    // aparelho enquanto nao existe login
-    var txt = JSON.stringify({ versao: 1, operacoes: OPS }, null, 1);
-    var a = document.createElement("a");
-    a.href = "data:application/json;charset=utf-8," + encodeURIComponent(txt);
-    a.download = "carteira.json";
-    a.click();
-  });
-  $("b-importar").addEventListener("click", function () { $("f-arquivo").click(); });
-  $("f-arquivo").addEventListener("change", function (ev) {
-    var f = ev.target.files[0];
-    if (!f) return;
-    var leitor = new FileReader();
-    leitor.onload = function () {
-      try {
-        var d = JSON.parse(leitor.result);
-        var ops = Array.isArray(d) ? d : d.operacoes;
-        if (!Array.isArray(ops)) throw new Error("formato");
-        OPS = ops.filter(function (o) {
-          return o && o.ticker && o.qtd > 0 && o.preco > 0 &&
-                 (o.classe === undefined || CLASSES[o.classe]); });
-        $("erro").hidden = true;
-        salvar();
-      } catch (e) {
-        $("erro").textContent = "Não consegui ler esse arquivo.";
-        $("erro").hidden = false;
-      }
-    };
-    leitor.readAsText(f);
-  });
 
   // ---------- carga ----------
   $("f-data").value = new Date().toISOString().slice(0, 10);
@@ -2059,7 +2025,7 @@
     $("rodape").innerHTML =
       "<b>Protótipo.</b> A carteira fica salva <b>só neste navegador</b> — nada é " +
       "enviado para lugar nenhum, e ninguém além de quem usa este aparelho a vê. " +
-      "Use <b>Exportar</b> para levá-la a outro computador ou guardar cópia. " +
+      "Limpar os dados do navegador apaga a carteira. " +
       "O destino do projeto é cada cliente ter login próprio; quando for a hora, " +
       "muda só a camada de armazenamento.<br><br>" +
       "<b>Preço médio</b> pela convenção brasileira: a compra entra na média " +
