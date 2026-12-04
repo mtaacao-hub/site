@@ -186,75 +186,69 @@
   .rel-barra button.leve{background:transparent;color:#F4EFE3;border-color:#3a4f6b}
   .rel-barra .dica{font-size:.72rem;color:#9fb0c4;width:100%}
   .folha{width:100%;max-width:210mm;margin:22px auto 60px;background:#fff;color:var(--ink);
-    box-shadow:0 8px 30px rgba(16,35,59,.13);font-size:12.5px}
-  .folha .cab{background:var(--ink);color:#F4EFE3;padding:26px 34px 24px;display:flex;
+    box-shadow:0 8px 30px rgba(16,35,59,.13);font-size:13px}
+  .folha .cab{background:var(--ink);color:#F4EFE3;padding:24px 34px;display:flex;
     gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .folha .cab .marca-rel{display:flex;align-items:center;gap:10px;font-weight:800;
-    letter-spacing:.08em;font-size:.82rem;text-transform:uppercase}
+    letter-spacing:.08em;font-size:.8rem;text-transform:uppercase}
   .folha .cab .tit{text-align:right}
-  .folha .cab .tit b{display:block;font-size:1.25rem;letter-spacing:0;color:#fff}
+  .folha .cab .tit b{display:block;font-size:1.2rem;color:#fff}
   .folha .cab .tit span{font-size:.78rem;color:#C9D2DD}
-  .folha .corpo{padding:22px 34px 30px}
-  .folha h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--gold-ink);
-    margin:26px 0 10px;font-weight:700;padding-bottom:6px;border-bottom:2px solid var(--gold)}
-  .folha .corpo > :first-child h2{margin-top:0}
-  .folha tr.total td{font-weight:800;border-top:1px solid var(--line-forte);border-bottom:0}
-  .folha .bloco-rel{break-inside:avoid}
-  .folha .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  .folha .kpi{border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+  .folha .corpo{padding:28px 34px 30px}
+  .folha h2{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--gold-ink);
+    margin:30px 0 10px;font-weight:700}
+  .folha .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);
+    border-radius:12px;overflow:hidden}
+  .folha .kpi{padding:16px 18px;border-left:1px solid var(--line)}
+  .folha .kpi:first-child{border-left:0}
   .folha .kpi dt{font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);font-weight:700}
-  .folha .kpi dd{margin:3px 0 0;font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .folha .kpi .obs{font-size:.68rem;color:var(--ink-2);font-weight:600;margin-top:2px}
-  .folha .kpi.destaque{background:var(--ink);border-color:var(--ink);color:#fff}
-  .folha .kpi.destaque dt{color:#C9D2DD}
-  .folha .kpi.destaque .obs{color:#C9D2DD}
-  .folha table{min-width:0;font-size:.76rem}
-  .folha th{padding:7px 6px;font-size:.6rem}
-  .folha td{padding:6px 6px}
+  .folha .kpi dd{margin:4px 0 0;font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .folha .kpi .obs{font-size:.7rem;color:var(--ink-2);font-weight:600;margin-top:2px}
+  .folha table{min-width:0;font-size:.82rem}
+  .folha th{padding:8px 8px;font-size:.6rem}
+  .folha td{padding:9px 8px}
   .folha td:first-child{white-space:normal}
-  .folha tr.grupo td{background:#F6F3EC;font-weight:800;color:var(--ink);border-bottom:1px solid var(--line-forte)}
-  .folha tr.grupo td .mini{font-weight:600}
-  .folha .grafico-rel svg{display:block;width:100%;height:auto}
-  .folha svg text{font-family:var(--font);font-size:10px;fill:var(--ink-3)}
-  .folha svg text.rot{font-weight:700;font-size:10.5px;fill:var(--ink)}
-  .folha .legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:.72rem;color:var(--ink-2);
-    font-weight:600;margin:0 0 6px}
-  .folha .legenda i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
-  .folha .legenda i.q{height:10px;width:10px;border-radius:3px;vertical-align:-1px}
-  .folha .duas-rel{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-  .folha .empilhada{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;margin:4px 0 9px}
-  .folha .empilhada i{display:block;height:100%}
-  .folha .barras{gap:6px}
-  .folha .linha-barra{grid-template-columns:minmax(0,1.3fr) 1fr 50px;font-size:.74rem;gap:8px}
-  .folha .linha-barra span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .folha .trilho{height:11px}
-  .folha .nota-rel{font-size:.66rem;line-height:1.55;color:var(--ink-3);margin:7px 0 0}
-  .folha .aviso-rel{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);
-    font-size:.66rem;line-height:1.6;color:var(--ink-3)}
-  .folha .aviso-rel b{color:var(--ink-2)}
+  .folha tr.agora td{font-weight:800;background:#F6F3EC}
+  .folha .tag{display:inline-block;margin-left:7px;font-size:.58rem;font-weight:700;text-transform:uppercase;
+    letter-spacing:.05em;border-radius:4px;padding:1px 5px;vertical-align:1px}
+  .folha .tag.melhor{background:#E3F2EA;color:var(--verde)}
+  .folha .tag.pior{background:#F7E4E1;color:var(--vermelho)}
+  .folha .nota{margin-top:30px;border-left:3px solid var(--gold);background:#FBF8F0;padding:14px 18px;
+    border-radius:0 10px 10px 0;line-height:1.65;font-size:.86rem}
+  .folha .nota b.t{display:block;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--gold-ink);margin-bottom:4px}
+  .folha .nota [contenteditable]{outline:1px dashed transparent;border-radius:4px}
+  .folha .nota [contenteditable]:hover,.folha .nota [contenteditable]:focus{outline-color:var(--gold)}
+  .folha .aviso-rel{margin-top:30px;padding-top:10px;border-top:1px solid var(--line);
+    font-size:.64rem;line-height:1.6;color:var(--ink-3)}
   @media (max-width:640px){
-    .folha{margin:0 0 40px;box-shadow:none;font-size:12px}
+    .folha{margin:0 0 40px;box-shadow:none}
     .folha .cab,.folha .corpo{padding-left:16px;padding-right:16px}
     .folha .cab .tit{text-align:left}
-    .folha .kpis{grid-template-columns:1fr 1fr}
-    .folha .duas-rel{grid-template-columns:1fr}
-    .folha .tabela-rel{overflow-x:auto}
-    .folha .tabela-rel table{min-width:560px}
+    .folha .kpis{grid-template-columns:1fr}
+    .folha .kpi{border-left:0;border-top:1px solid var(--line)}
+    .folha .kpi:first-child{border-top:0}
   }
   @page{size:A4;margin:12mm 11mm}
   @media print{
     body.com-relatorio{background:#fff}
     .rel-barra{display:none !important}
-    .folha{margin:0;max-width:none;box-shadow:none;font-size:11.5px}
-    .folha .kpis{grid-template-columns:repeat(4,1fr)}
-    .folha .duas-rel{grid-template-columns:1fr 1fr}
-    .folha .tabela-rel table{min-width:0}
+    .folha{margin:0;max-width:none;box-shadow:none}
+    .folha .kpis{grid-template-columns:repeat(3,1fr)}
+    .folha .kpi{border-left:1px solid var(--line);border-top:0}
+    .folha .kpi:first-child{border-left:0}
     .folha *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .folha .cab{border-radius:8px}
-    .folha .corpo{padding:18px 4px 0}
-    .folha tr{break-inside:avoid}
-    .folha h2{break-after:avoid}
-    .folha .rel-posicoes{break-before:page}
+    .folha .corpo{padding:24px 4px 0}
+    .folha tr,.folha .nota{break-inside:avoid}
+    .folha .nota [contenteditable]{outline:0}
+    .folha h2{margin-top:22px}
+    .folha td{padding:7px 8px}
+    .folha .nota{margin-top:22px}
+    .folha .aviso-rel{margin-top:18px}
+    .folha .cab{padding:18px 26px}
+    .folha .corpo{padding-top:18px}
+    .folha .kpi{padding:12px 16px}
   }
 </style>
 </head>
@@ -1649,16 +1643,15 @@
   // ---------- relatorio: a carteira numa folha A4, para salvar em PDF ----------
   // ======================================================================
   // O PDF e o do proprio navegador (Imprimir > Salvar como PDF): sem
-  // biblioteca e sem mandar nada para lugar nenhum. So o que e da pessoa:
-  // posicao, resultado, proventos e rentabilidade contra CDI e Ibovespa.
-  // O PRECO-TETO FICA DE FORA de proposito: o PDF circula, e preco-alvo de
-  // papel nomeado num documento que circula e o que a pendencia da CVM pede
-  // para nao fazer (CLAUDE.md, "Pendencia regulatoria").
-  var REL_CLASSES = [["A", "Renda variável"], ["FI", "Fundos"], ["TD", "Tesouro Direto"],
-                     ["RF", "Renda fixa bancária"]];
-  var REL_SERIES = [{ k: "carteira", nome: "Sua carteira" }, { k: "cdi", nome: "CDI" },
-                    { k: "ibov", nome: "Ibovespa" }];
+  // biblioteca e sem mandar nada para lugar nenhum. Enxuto de proposito
+  // (pedido do Ricardo, 04/12/2026): quanto investiu, quanto valia no fim de
+  // cada ano, no fim do mes passado e hoje, cada ativo no mes (melhor e pior)
+  // e uma nota do mes, gerada e editavel antes de salvar.
+  // O PRECO-TETO FICA DE FORA: o PDF circula, e preco-alvo de papel nomeado
+  // num documento que circula e o que a pendencia da CVM pede para nao fazer.
   var TITULO_PAGINA = document.title;
+  var MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+                      "setembro", "outubro", "novembro", "dezembro"];
 
   function abrirRelatorio() {
     var el = $("relatorio");
@@ -1701,365 +1694,164 @@
       '<span class="esp"></span>' +
       '<input id="rel-nome" placeholder="Seu nome no relatório (opcional)" aria-label="Nome no relatório" maxlength="60">' +
       '<button class="acao" id="rel-pdf">Salvar em PDF</button>' +
-      '<div class="dica">Na janela de impressão, escolha <b>Salvar como PDF</b> como destino. ' +
-      "Nada sai do seu aparelho.</div></div>";
+      '<div class="dica">A nota do mês pode ser editada: clique no texto. Na janela de impressão, escolha ' +
+      "<b>Salvar como PDF</b> como destino. Nada sai do seu aparelho.</div></div>";
   }
 
-  // R$ curto para eixo: 12 mil, 1,2 mi
-  function compacto(v) {
-    var a = Math.abs(v);
-    return a >= 1e6 ? brl(v / 1e6, a >= 1e7 || a % 1e6 === 0 ? 0 : 1) + " mi" :
-           a >= 1e3 ? brl(v / 1e3, a >= 1e4 || a % 1e3 === 0 ? 0 : 1) + " mil" : brl(v, 0);
+  function pct(v) { return v === null || v === undefined || !isFinite(v) ? "—" : (v >= 0 ? "+" : "") + brl(v, 1) + "%"; }
+  // investido = compras - vendas (resgate de renda fixa pelo valor resgatado)
+  function investidoAte(dia) {
+    return OPS.reduce(function (s, o) {
+      return o.data && o.data <= dia ? s + (o.op === "C" ? 1 : -1) * o.qtd * o.preco : s; }, 0);
   }
-  function pct(v) { return v === null || v === undefined ? "—" : (v >= 0 ? "+" : "") + brl(v, 1) + "%"; }
-  // barra com o topo arredondado e a base reta no eixo
-  function barraSvg(x, y0, w, h, cor, titulo) {
-    if (h < 0.5) return "";
-    var r = Math.min(3, w / 2, h), y = y0 - h;
-    return '<path d="M' + x.toFixed(1) + " " + y0.toFixed(1) + "V" + (y + r).toFixed(1) +
-      "Q" + x.toFixed(1) + " " + y.toFixed(1) + " " + (x + r).toFixed(1) + " " + y.toFixed(1) +
-      "H" + (x + w - r).toFixed(1) + "Q" + (x + w).toFixed(1) + " " + y.toFixed(1) + " " +
-      (x + w).toFixed(1) + " " + (y + r).toFixed(1) + "V" + y0.toFixed(1) + 'Z" fill="' + cor + '">' +
-      (titulo ? "<title>" + esc(titulo) + "</title>" : "") + "</path>";
-  }
-  function eixoY(lo, hi, passo, x0, x1, y, fmt) {
-    var g = "";
-    for (var v = lo; v <= hi + 1e-9; v += passo) {
-      g += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) +
-        '" stroke="' + (Math.abs(v) < 1e-9 ? "#B9C1CC" : "#EEEAE2") + '" stroke-width="1"/>' +
-        '<text x="' + (x0 - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v) + "</text>";
-    }
-    return g;
-  }
-  function eixoMeses(meses, x, yTexto, largura) {
-    var rot = [], g = "";
-    meses.forEach(function (k, i) { if (meses.length <= 14 || k.slice(5, 7) === "01") rot.push(i); });
-    var pulo = Math.ceil(rot.length / Math.max(1, Math.floor(largura / 46))) || 1;
-    rot.forEach(function (i, j) {
-      if (j % pulo) return;
-      var k = meses[i];
-      g += '<text x="' + x(i).toFixed(1) + '" y="' + yTexto + '" text-anchor="middle">' +
-        (meses.length <= 14 ? MESES_PT[+k.slice(5, 7) - 1] + (k.slice(5, 7) === "01" || i === 0 ? "/" + k.slice(2, 4) : "")
-                            : k.slice(0, 4)) + "</text>";
-    });
-    return g;
-  }
-
-  // rentabilidade: o mesmo calculo do comparador da pagina, com proventos
-  // reinvestidos (o padrao de extrato de fundo e de indice)
-  function rentabilidade() {
-    if (!CMP.carregado || !CMP.bench) return null;
-    var salva = CMP.reinvestir;
-    CMP.reinvestir = true;
-    var c = calcularCarteira();
-    CMP.reinvestir = salva;
-    if (!c || !c.serie) return null;
-    var ini = 0;
-    c.serie.forEach(function (x, i) { if (i > 0 && x.r === null) ini = i; });
-    var meses = c.serie.slice(ini).map(function (x) { return x.k; });
-    var rmap = {};
-    c.serie.forEach(function (x) { rmap[x.k] = x.r; });
-    var out = { c: c, meses: meses, rmap: rmap, janelas: [] };
-    if (meses.length < 2) return out;
-    var todos = meses.slice(1), ano = HOJE.slice(0, 4);
-    function acc(k, lista) {
-      var f = 1;
-      for (var i = 0; i < lista.length; i++) {
-        var r = k === "carteira" ? rmap[lista[i]] : retornoIndice(k, lista[i]);
-        if (r === null || r === undefined) return null;
-        f *= 1 + r;
-      }
-      return (f - 1) * 100;
-    }
-    var ult = todos[todos.length - 1], doAno = todos.filter(function (m) { return m.slice(0, 4) === ano; });
-    out.janelas.push({ nome: "No mês", sub: mesExtenso(ult) + (ult === HOJE.slice(0, 7) ? ", até hoje" : ""),
-                       lista: [ult] });
-    if (doAno.length > 1 && doAno.length < todos.length) out.janelas.push({ nome: "No ano", sub: ano, lista: doAno });
-    // em dezembro o ano e os 12 meses sao a mesma janela
-    if (todos.length > 12 && String(todos.slice(-12)) !== String(doAno))
-      out.janelas.push({ nome: "12 meses", sub: "", lista: todos.slice(-12) });
-    out.janelas.push({ nome: "Desde o início", sub: "desde o fim de " + mesExtenso(meses[0]), lista: todos, tudo: true });
-    out.janelas.forEach(function (j) { j.v = REL_SERIES.map(function (s) { return acc(s.k, j.lista); }); });
-    out.anos = todos.length / 12;
-    // ano a ano, quando ha mais de um
-    var anos = {}, ordem = [];
-    todos.forEach(function (m) {
-      var a = m.slice(0, 4);
-      if (!anos[a]) { anos[a] = []; ordem.push(a); }
-      anos[a].push(m);
-    });
-    out.porAno = ordem.length > 1 ? ordem.map(function (a) {
-      return { ano: a, n: anos[a].length, v: REL_SERIES.map(function (s) { return acc(s.k, anos[a]); }) };
-    }) : null;
-    out.ac = acumular(rmap, meses);
-    return out;
-  }
-
-  function graficoRent(R) {
-    var meses = R.meses, ac = R.ac, W = 680, H = 230, m = { t: 12, r: 118, b: 22, l: 40 };
-    var vals = [0];
-    REL_SERIES.forEach(function (s) { ac[s.k].forEach(function (v) { if (v !== null) vals.push(v); }); });
-    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
-    var passo = escalaBonita((hi - lo) / 4 || 1);
-    lo = Math.floor(lo / passo) * passo; hi = Math.ceil(hi / passo) * passo;
-    var x = function (i) { return m.l + (W - m.l - m.r) * (i / (meses.length - 1)); };
-    var y = function (v) { return m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo)); };
-    var g = eixoY(lo, hi, passo, m.l, W - m.r, y, function (v) { return brl(v, 0) + "%"; }) +
-            eixoMeses(meses, x, H - 5, W - m.l - m.r);
-    var fins = [];
-    REL_SERIES.slice(1).concat([REL_SERIES[0]]).forEach(function (s) {
-      var d = "", aberto = false, ult = null;
-      ac[s.k].forEach(function (v, i) {
-        if (v === null) { aberto = false; return; }
-        d += (aberto ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1);
-        aberto = true; ult = i;
-      });
-      g += '<path d="' + d + '" fill="none" stroke="var(--s-' + s.k + ')" stroke-width="' +
-        (s.k === "carteira" ? 2.8 : 2) + '" stroke-linejoin="round" stroke-linecap="round"/>';
-      if (ult !== null) fins.push({ s: s, i: ult, v: ac[s.k][ult], y: y(ac[s.k][ult]) });
-    });
-    // rotulo direto no fim de cada linha, afastados para nao encavalar
-    fins.sort(function (a, b) { return a.y - b.y; });
-    fins.forEach(function (f, i) { f.ly = i ? Math.max(f.y, fins[i - 1].ly + 14) : f.y; });
-    var sobra = fins.length ? fins[fins.length - 1].ly - (H - m.b) : 0;
-    if (sobra > 0) fins.forEach(function (f) { f.ly -= sobra; });
-    fins.forEach(function (f) {
-      g += '<circle cx="' + x(f.i).toFixed(1) + '" cy="' + f.y.toFixed(1) + '" r="3.5" fill="var(--s-' + f.s.k +
-        ')" stroke="#fff" stroke-width="2"/>' +
-        '<text class="rot" x="' + (W - m.r + 10) + '" y="' + (f.ly + 3.5).toFixed(1) + '">' +
-        esc(f.s.k === "carteira" ? "Carteira" : f.s.nome) + " " + pct(f.v) + "</text>";
-    });
-    return '<div class="legenda">' + REL_SERIES.map(function (s) {
-        return '<span><i style="background:var(--s-' + s.k + ')"></i>' + esc(s.nome) + "</span>"; }).join("") +
-      '</div><div class="grafico-rel"><svg viewBox="0 0 ' + W + " " + H + '" role="img" ' +
-      'aria-label="Rentabilidade acumulada da carteira, do CDI e do Ibovespa">' + g + "</svg></div>";
-  }
-
-  // patrimonio no fim de cada mes contra o que foi aplicado (compras - vendas)
-  function graficoPatrimonio(c) {
-    var serie = c.serie.filter(function (x) { return x.v !== null && x.v !== undefined; }).slice(-24);
-    if (serie.length < 2) return "";
-    var ops = OPS.filter(function (o) { return o.data; });
-    var apl = serie.map(function (x) {
-      var fim = x.k + "-31", t = 0;
-      ops.forEach(function (o) { if (o.data <= fim) t += (o.op === "C" ? 1 : -1) * o.qtd * o.preco; });
-      return t;
-    });
-    var W = 680, H = 200, m = { t: 10, r: 10, b: 22, l: 52 };
-    var hi = Math.max.apply(null, serie.map(function (x) { return x.v; }).concat(apl)) || 1;
-    var passo = escalaBonita(hi / 4);
-    hi = Math.ceil(hi / passo) * passo;
-    var n = serie.length, faixa = (W - m.l - m.r) / n, larg = Math.max(2, faixa - 2);
-    var x = function (i) { return m.l + faixa * i + faixa / 2; };
-    var y = function (v) { return m.t + (H - m.t - m.b) * (1 - v / hi); };
-    var g = eixoY(0, hi, passo, m.l, W - m.r, y, compacto) +
-            eixoMeses(serie.map(function (s) { return s.k; }), x, H - 5, W - m.l - m.r);
-    serie.forEach(function (s, i) {
-      g += barraSvg(x(i) - larg / 2, y(0), larg, y(0) - y(s.v), "var(--s-carteira)",
-                    mesExtenso(s.k) + ": R$ " + brl(s.v));
-    });
-    var d = "";
-    apl.forEach(function (v, i) {
-      d += (i ? "L" : "M") + (x(i) - faixa / 2).toFixed(1) + " " + y(v).toFixed(1) +
-           "L" + (x(i) + faixa / 2).toFixed(1) + " " + y(v).toFixed(1);
-    });
-    g += '<path d="' + d + '" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>';
-    return '<div class="legenda"><span><i class="q" style="background:var(--s-carteira)"></i>Patrimônio no fim do mês</span>' +
-      '<span><i style="background:var(--gold)"></i>Valor aplicado (compras − vendas)</span></div>' +
-      '<div class="grafico-rel"><svg viewBox="0 0 ' + W + " " + H + '" role="img" ' +
-      'aria-label="Patrimônio da carteira no fim de cada mês">' + g + "</svg></div>";
-  }
-
-  function graficoProventos(c) {
-    var serie = c.serie.slice(-12);
-    var total = serie.reduce(function (s, x) { return s + (x.p || 0); }, 0);
-    if (!(total > 0)) return null;
-    var W = 330, H = 150, m = { t: 8, r: 4, b: 20, l: 40 };
-    var hi = Math.max.apply(null, serie.map(function (x) { return x.p || 0; })) || 1;
-    var passo = escalaBonita(hi / 3);
-    hi = Math.ceil(hi / passo) * passo;
-    var faixa = (W - m.l - m.r) / serie.length, larg = Math.max(2, faixa - 3);
-    var x = function (i) { return m.l + faixa * i + faixa / 2; };
-    var y = function (v) { return m.t + (H - m.t - m.b) * (1 - v / hi); };
-    var g = eixoY(0, hi, passo, m.l, W - m.r, y, compacto);
-    serie.forEach(function (s, i) {
-      g += barraSvg(x(i) - larg / 2, y(0), larg, y(0) - y(s.p || 0), "var(--gold)",
-                    mesExtenso(s.k) + ": R$ " + brl(s.p || 0));
-      g += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle">' +
-        MESES_PT[+s.k.slice(5, 7) - 1].charAt(0).toUpperCase() + "</text>";
-    });
-    // quem pagou, no mesmo periodo
-    var por = {};
-    serie.forEach(function (s) { for (var t in (s.pt || {})) por[t] = (por[t] || 0) + s.pt[t]; });
-    var itens = Object.keys(por).map(function (t) {
-      return [TESOURO && TESOURO[t] ? t.replace(/^Tesouro /, "") : t, por[t]]; })
-      .sort(function (a, b) { return b[1] - a[1]; });
-    return { total: total, html: '<div class="grafico-rel"><svg viewBox="0 0 ' + W + " " + H + '" role="img" ' +
-      'aria-label="Proventos recebidos por mês nos últimos 12 meses">' + g + "</svg></div>",
-      itens: itens, de: serie[0].k, ate: serie[serie.length - 1].k };
-  }
-
-  function barrasRel(itens, base, cor) {
-    var maior = itens.length ? itens[0][1] : 1;
-    return '<div class="barras">' + itens.map(function (x) {
-      return '<div class="linha-barra"><span title="' + esc(x[0]) + '">' + esc(x[0]) + "</span>" +
-        '<span class="trilho"><i style="width:' + (x[1] / maior * 100) + "%" + (cor ? ";background:" + cor : "") +
-        '"></i></span><b>' + (base ? brl(x[1] / base * 100, 1) + "%" : brl(x[1])) + "</b></div>";
-    }).join("") + "</div>";
-  }
+  function fimDoMes(k) { return k + "-" + String(diasNoMes(k)).padStart(2, "0"); }
 
   function folhaRelatorio() {
-    var U = ULT, ab = U.abertas, tot = U.totalAtual;
-    var R = rentabilidade(), P = R && graficoProventos(R.c);
-    var agora = new Date();
+    var U = ULT, tot = U.totalAtual, mesAtual = HOJE.slice(0, 7), mesAnt = mesAntes(mesAtual);
+    var nomeMes = MESES_LONGOS[+mesAtual.slice(5, 7) - 1];
+    // patrimonio no fim de cada mes e o retorno do mes: o calculo do
+    // comparador da pagina, com proventos reinvestidos
+    var salva = CMP.reinvestir;
+    CMP.reinvestir = true;
+    var c = CMP.carregado ? calcularCarteira() : null;
+    CMP.reinvestir = salva;
+    var vMes = {}, rMes = null, provMes = 0, provTMes = {};
+    if (c && c.serie) c.serie.forEach(function (x) {
+      vMes[x.k] = x.v;
+      if (x.k === mesAtual) { rMes = x.r; provMes = x.p || 0; provTMes = x.pt || {}; }
+    });
+    var investido = investidoAte(HOJE), ganho = tot - investido;
+
     var h = '<div class="cab"><div class="marca-rel">' +
-      '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">' +
+      '<svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">' +
       '<line x1="7" y1="6" x2="7" y2="24" stroke="#C9A227" stroke-width="1.6"/><rect x="4" y="10" width="6" height="10" rx="1" fill="#C9A227"/>' +
       '<line x1="15" y1="3" x2="15" y2="21" stroke="#F4EFE3" stroke-width="1.6"/><rect x="12" y="6" width="6" height="11" rx="1" fill="#F4EFE3"/>' +
       '<line x1="23" y1="8" x2="23" y2="27" stroke="#C9A227" stroke-width="1.6"/><rect x="20" y="12" width="6" height="12" rx="1" fill="#C9A227"/>' +
       "</svg>Muita Ação</div>" +
-      '<div class="tit"><b id="rel-titulo">Relatório da carteira</b><span>Posição em ' + dmy(HOJE) +
-      "</span></div></div><div class=\"corpo\">";
+      '<div class="tit"><b id="rel-titulo">Relatório da carteira</b><span>' +
+      nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1) + " de " + mesAtual.slice(0, 4) + " · posição em " + dmy(HOJE) +
+      '</span></div></div><div class="corpo">';
 
-    // ---- resumo ----
-    var jRent = R && R.janelas.length ? (R.janelas.filter(function (j) { return j.nome === "No ano"; })[0] ||
-                                         R.janelas.filter(function (j) { return j.nome === "12 meses"; })[0] ||
-                                         R.janelas[R.janelas.length - 1]) : null;
-    h += '<div class="bloco-rel"><h2>Resumo</h2><dl class="kpis">' +
-      '<div class="kpi destaque"><dt>Patrimônio</dt><dd>R$ ' + brl(tot) + '</dd><div class="obs">' +
-        ab.length + (ab.length > 1 ? " posições" : " posição") + "</div></div>" +
-      '<div class="kpi"><dt>Resultado</dt><dd>' + sinal(U.lucro) + '</dd><div class="obs">' +
-        (U.totalCusto ? sinal(U.lucro / U.totalCusto * 100, 1, "%") + " sobre o custo" : "") +
-        (U.realizado ? "<br>realizado em vendas: " + sinal(U.realizado) : "") + "</div></div>" +
-      (jRent ? '<div class="kpi"><dt>Rentabilidade ' + esc(jRent.nome === "Desde o início" ? "total" : jRent.nome.toLowerCase()) +
-        "</dt><dd>" + sinal(jRent.v[0], 1, "%") + '</dd><div class="obs">CDI ' + pct(jRent.v[1]) +
-        " · Ibovespa " + pct(jRent.v[2]) + "</div></div>" :
-        '<div class="kpi"><dt>Custo</dt><dd>R$ ' + brl(U.totalCusto) + "</dd></div>") +
-      (P ? '<div class="kpi"><dt>Proventos 12 meses</dt><dd>R$ ' + brl(P.total) + '</dd><div class="obs">média de R$ ' +
-           brl(P.total / 12) + " por mês</div></div>" :
-           '<div class="kpi"><dt>Proventos 12 meses</dt><dd>R$ ' + brl(U.provAno) + '</dd><div class="obs">pelas posições de hoje</div></div>') +
-      "</dl></div>";
+    // ---- tres numeros ----
+    h += '<dl class="kpis">' +
+      '<div class="kpi"><dt>Investido</dt><dd>R$ ' + brl(investido) + '</dd><div class="obs">compras menos vendas</div></div>' +
+      '<div class="kpi"><dt>Patrimônio hoje</dt><dd>R$ ' + brl(tot) + '</dd><div class="obs">' +
+        U.abertas.length + (U.abertas.length > 1 ? " ativos" : " ativo") + "</div></div>" +
+      '<div class="kpi"><dt>Ganho</dt><dd>' + sinal(ganho) + '</dd><div class="obs">' +
+        (investido > 0 ? sinal(ganho / investido * 100, 1, "%") + " sobre o investido" : "") + "</div></div></dl>";
 
-    // ---- rentabilidade ----
-    if (R && R.janelas.length) {
-      h += '<div class="bloco-rel"><h2>Rentabilidade contra os índices</h2>' + graficoRent(R) +
-        '<div class="tabela-rel" style="margin-top:10px"><table><thead><tr><th>Período</th>' +
-        REL_SERIES.map(function (s) { return "<th>" + esc(s.nome) + "</th>"; }).join("") +
-        "<th>Em % do CDI</th></tr></thead><tbody>" +
-        R.janelas.map(function (j) {
-          var emCdi = j.v[0] !== null && j.v[1] > 0 && j.v[0] > 0 ? brl(j.v[0] / j.v[1] * 100, 0) + "%" : "—";
-          return "<tr><td>" + esc(j.nome) + (j.sub ? ' <span class="mini">' + esc(j.sub) + "</span>" : "") + "</td>" +
-            j.v.map(function (v, i) { return "<td>" + (i ? pct(v) : sinal(v, 1, "%")) + "</td>"; }).join("") +
-            "<td>" + emCdi + "</td></tr>";
-        }).join("") +
-        (R.anos >= 1 ? (function () {
-          var j = R.janelas[R.janelas.length - 1];
-          var aa = j.v.map(function (v) { return v === null ? null : (Math.pow(1 + v / 100, 1 / R.anos) - 1) * 100; });
-          return '<tr><td>Ao ano <span class="mini">média desde o início</span></td>' +
-            aa.map(function (v, i) { return "<td>" + (i ? pct(v) : sinal(v, 1, "%")) + "</td>"; }).join("") + "<td></td></tr>";
-        })() : "") +
-        "</tbody></table></div>" +
-        (R.porAno ? '<div class="tabela-rel" style="margin-top:12px"><table><thead><tr><th>Ano</th>' +
-          REL_SERIES.map(function (s) { return "<th>" + esc(s.nome) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-          R.porAno.map(function (a) {
-            return "<tr><td>" + a.ano + (a.n < 12 ? ' <span class="mini">' + a.n + (a.n > 1 ? " meses" : " mês") + "</span>" : "") +
-              "</td>" + a.v.map(function (v, i) { return "<td>" + (i ? pct(v) : sinal(v, 1, "%")) + "</td>"; }).join("") + "</tr>";
-          }).join("") + "</tbody></table></div>" : "") +
-        "</div>";
-    } else if (R && R.meses.length) {
-      h += '<div class="bloco-rel"><h2>Rentabilidade</h2><p class="nota-rel">A comparação com os índices começa no ' +
-        "fechamento do primeiro mês com posição: aparece aqui depois do fim de " + esc(mesExtenso(R.meses[0])) + ".</p></div>";
+    // ---- patrimonio: fim de cada ano, fim do mes passado, hoje ----
+    var linhas = [], primeiro = OPS.reduce(function (m, o) { return o.data && (!m || o.data < m) ? o.data : m; }, null);
+    if (primeiro) {
+      for (var a = +primeiro.slice(0, 4); a < +mesAtual.slice(0, 4); a++) {
+        var k = a + "-12";
+        linhas.push(["Fim de " + a + (k === mesAnt ? " <span class=\"mini\">(mês passado)</span>" : ""),
+                     investidoAte(a + "-12-31"), vMes[k]]);
+      }
+      if (mesAnt.slice(5) !== "12" && mesAnt >= primeiro.slice(0, 7))
+        linhas.push(["Fim de " + MESES_LONGOS[+mesAnt.slice(5, 7) - 1] + " de " + mesAnt.slice(0, 4),
+                     investidoAte(fimDoMes(mesAnt)), vMes[mesAnt]]);
     }
+    linhas.push(["Hoje <span class=\"mini\">" + dmy(HOJE) + "</span>", investido, tot, true]);
+    h += "<h2>Patrimônio</h2><div class=\"quadro\"><table><thead><tr><th></th><th>Investido</th><th>Patrimônio</th>" +
+      "<th>Ganho</th></tr></thead><tbody>" + linhas.map(function (l) {
+        var ok = l[2] !== null && l[2] !== undefined;
+        return "<tr" + (l[3] ? ' class="agora"' : "") + "><td>" + l[0] + "</td><td>R$ " + brl(l[1]) + "</td><td>" +
+          (ok ? "R$ " + brl(l[2]) : '<span class="na">—</span>') + "</td><td>" + (ok ? sinal(l[2] - l[1]) : "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
 
-    // ---- evolucao do patrimonio ----
-    var gp = R && graficoPatrimonio(R.c);
-    if (gp) h += '<div class="bloco-rel"><h2>Evolução do patrimônio</h2>' + gp + "</div>";
-
-    // ---- composicao ----
-    var porClasse = REL_CLASSES.map(function (c) {
-      return [c[1], ab.reduce(function (s, p) { return s + (p.classe === c[0] ? p.atual || 0 : 0); }, 0), c[0]];
-    }).filter(function (x) { return x[1] > 0; });
-    var porAtivo = ab.filter(function (p) { return p.atual; }).map(function (p) {
-      return [p.classe === "TD" ? p.ticker.replace(/^Tesouro /, "") : rotulo(p.ticker, p.classe), p.atual]; });
-    if (porAtivo.length > 10) {
-      var resto = porAtivo.slice(9).reduce(function (s, x) { return s + x[1]; }, 0);
-      porAtivo = porAtivo.slice(0, 9).concat([["Outros " + (porAtivo.length - 9), resto]]);
-    }
-    var setores = {}, baseAcoes = 0;
-    ab.forEach(function (p) {
-      if (p.classe !== "A" || !p.atual) return;
-      setores[p.setor] = (setores[p.setor] || 0) + p.atual; baseAcoes += p.atual;
+    // ---- cada ativo no mes: variacao do preco (da cota, no fundo; da curva, na renda fixa) ----
+    var ativos = U.abertas.map(function (p) {
+      var pr = precosMensais({ ticker: p.ticker, classe: p.classe }, [mesAnt, mesAtual], mesAtual);
+      var r = pr && pr[mesAnt] && pr[mesAtual] ? (pr[mesAtual] / pr[mesAnt] - 1) * 100 : null;
+      // fundo sem cota nova no mes (a CVM publica com 1 a 2 dias uteis): "—", nao "+0,0%"
+      if (p.classe === "FI" && (!p.cotaData || p.cotaData.slice(0, 7) < mesAtual)) r = null;
+      return { p: p, r: r, nome: p.classe === "TD" ? p.ticker : rotulo(p.ticker, p.classe) };
     });
-    var porSetor = Object.keys(setores).map(function (k) { return [k, setores[k]]; })
-                         .sort(function (a, b) { return b[1] - a[1]; });
-    h += '<div class="bloco-rel"><h2>Composição</h2>' +
-      (porClasse.length > 1 ? '<div class="empilhada">' + porClasse.map(function (x) {
-          return '<i style="width:' + (x[1] / tot * 100) + "%;background:var(--c-" + x[2] + ')" title="' + esc(x[0]) + '"></i>';
-        }).join("") + '</div><div class="legenda" style="margin-bottom:14px">' + porClasse.map(function (x) {
-          return '<span><i class="q" style="background:var(--c-' + x[2] + ')"></i>' + esc(x[0]) + " <b>" +
-            brl(x[1] / tot * 100, 1) + "%</b> · R$ " + brl(x[1], 0) + "</span>";
-        }).join("") + "</div>" : "") +
-      '<div class="duas-rel"><div><div class="mini" style="margin-bottom:7px">POR ATIVO</div>' + barrasRel(porAtivo, tot) + "</div>" +
-      (porSetor.length > 1 ? '<div><div class="mini" style="margin-bottom:7px">' +
-        (porClasse.length > 1 ? "RENDA VARIÁVEL POR SETOR" : "POR SETOR") + "</div>" + barrasRel(porSetor, baseAcoes) + "</div>" : "") +
-      "</div></div>";
+    var com = ativos.filter(function (x) { return x.r !== null; }).sort(function (a, b) { return b.r - a.r; });
+    var sem = ativos.filter(function (x) { return x.r === null; });
+    var melhor = com.length > 1 ? com[0] : null, pior = com.length > 1 ? com[com.length - 1] : null;
+    h += "<h2>Seus ativos em " + nomeMes + "</h2><div class=\"quadro\"><table><thead><tr><th>Ativo</th>" +
+      "<th>Valor hoje</th><th>No mês</th></tr></thead><tbody>" +
+      com.concat(sem).map(function (x) {
+        return "<tr><td>" + esc(x.nome) +
+          (x === melhor ? '<span class="tag melhor">melhor do mês</span>' : x === pior ? '<span class="tag pior">pior do mês</span>' : "") +
+          (x.r === null && x.p.cotaData ? '<div class="mini">última cota em ' + dmy(x.p.cotaData) + "</div>" : "") +
+          "</td><td>R$ " + num(x.p.atual) + "</td><td>" + sinal(x.r, 1, "%") + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
 
-    // ---- proventos ----
-    if (P) {
-      h += '<div class="bloco-rel"><h2>Proventos recebidos</h2><div class="duas-rel"><div>' +
-        '<div class="mini" style="margin-bottom:4px">POR MÊS, DE ' + esc(mesExtenso(P.de).toUpperCase()) + " A " +
-        esc(mesExtenso(P.ate).toUpperCase()) + "</div>" + P.html + "</div>" +
-        '<div><div class="mini" style="margin-bottom:7px">QUEM PAGOU · R$ ' + brl(P.total) + "</div>" +
-        barrasRel(P.itens.slice(0, 8), 0, "var(--gold)") + "</div></div>" +
-        '<p class="nota-rel">Dividendos, JCP (bruto), rendimentos de FII e cupons do Tesouro, pela data em que você ' +
-        "passou a ter direito, sobre a quantidade que tinha na véspera.</p></div>";
-    }
-
-    // ---- posicoes ----
-    h += '<div class="rel-posicoes"><h2>Posições</h2><div class="tabela-rel"><table><thead><tr><th>Ativo</th><th>Qtd</th>' +
-      "<th>Preço médio</th><th>Cotação</th><th>Valor hoje</th><th>Resultado</th><th>%</th><th>Peso</th></tr></thead><tbody>";
-    REL_CLASSES.forEach(function (c) {
-      var ps = ab.filter(function (p) { return p.classe === c[0]; });
-      if (!ps.length) return;
-      var v = 0, l = 0, cu = 0;
-      ps.forEach(function (p) { v += p.atual || 0; l += p.lucro || 0; cu += p.custo; });
-      h += '<tr class="grupo"><td colspan="4">' + esc(c[1]) + ' <span class="mini">' + ps.length +
-        (ps.length > 1 ? " posições" : " posição") + "</span></td><td>" + brl(v) + "</td><td>" + sinal(l) + "</td><td>" +
-        (cu ? sinal(l / cu * 100, 1, "%") : "") + "</td><td>" + brl(tot ? v / tot * 100 : 0, 1) + "%</td></tr>";
-      h += ps.map(function (p) {
-        var sub = "";
-        if (p.classe === "A") { var d = DADOS[p.ticker]; sub = d ? nomeCurto(d.nome) : ""; }
-        else if (p.classe === "FI") sub = fmtCnpj(p.ticker) + (p.cotaData ? " · cota de " + dmy(p.cotaData) : "");
-        else if (p.classe === "TD" && p.titulo) sub = "vence em " + dmy(p.titulo.vencimento);
-        else if (p.classe === "RF" && p.rf) {
-          var im = p.imp || { ir: 0, iof: 0 };
-          sub = descTaxa(p.rf) + (p.rf.venc ? " · vence em " + dmy(p.rf.venc) : "") +
-                (p.atual !== null && (im.ir + im.iof) > 0.005 ? " · líquido de IR: R$ " + brl(p.atual - im.ir - im.iof) : "");
-        }
-        return "<tr><td>" + esc(rotulo(p.ticker, p.classe)) +
-          (sub ? '<div class="mini">' + esc(sub) + "</div>" : "") + "</td>" +
-          (p.classe === "RF" ? '<td class="na">—</td><td class="na">—</td><td class="na">—</td>' :
-            "<td>" + brl(p.qtd, p.casas) + "</td><td>" + num(p.pm) + "</td><td>" + num(p.preco, p.classe === "FI" ? 4 : 2) + "</td>") +
-          "<td>" + num(p.atual) + "</td><td>" + sinal(p.lucro) + "</td><td>" +
-          (p.custo && p.lucro !== null && p.lucro !== undefined ? sinal(p.lucro / p.custo * 100, 1, "%") : "—") + "</td>" +
-          "<td>" + brl(tot ? (p.atual || 0) / tot * 100 : 0, 1) + "%</td></tr>";
-      }).join("");
+    // ---- a nota do mes: os destaques que mais pesaram em R$, com o que da
+    // para afirmar pelos dados (Tesouro contra os juros, acao contra o
+    // Ibovespa, provento). O porque de uma acao (noticia, balanco) nao esta na
+    // base: a nota e editavel para quem quiser completar.
+    var vAnt = vMes[mesAnt], aplicadoMes = investido - investidoAte(fimDoMes(mesAnt));
+    var dia = +HOJE.slice(8, 10), frac = dia / diasNoMes(mesAtual);
+    var ateHoje = dia < diasNoMes(mesAtual) ? " (até o dia " + dia + ")" : "";
+    var frases = [];
+    if (rMes !== null && vAnt)
+      frases.push("Em " + nomeMes + ateHoje + ", sua carteira " + (rMes >= 0 ? "rendeu " : "recuou ") +
+        brl(Math.abs(rMes * 100), 1) + "%, de R$ " + brl(vAnt, 0) + " para R$ " + brl(tot, 0) + ".");
+    else
+      frases.push("Sua carteira vale R$ " + brl(tot, 0) + " hoje.");
+    com.forEach(function (x) { x.contrib = (x.p.atual || 0) - (x.p.atual || 0) / (1 + x.r / 100); });
+    // Tesouro por familia: o preco anda contra a taxa. O "carrego" (o que o
+    // titulo rende parado: a taxa, mais o IPCA nos atrelados) fica fora, senao
+    // todo IPCA+ "subiu com o alivio dos juros" so por passar o mes
+    var ipcaMes = CMP.bench && CMP.bench.ipca && CMP.bench.ipca.mensal.length ?
+                  CMP.bench.ipca.mensal[CMP.bench.ipca.mensal.length - 1][1] : 0.4;
+    var familias = {};
+    com.forEach(function (x) {
+      var t = x.p.titulo;
+      if (x.p.classe !== "TD" || !t || /Selic/i.test(t.tipo || x.p.ticker)) return;
+      var f = t.indexador === "IPCA" ? "IPCA" : "pre";
+      var g = familias[f] = familias[f] || { v: 0, vr: 0, carrego: 0, nomes: [] };
+      var carrego = (Math.pow(1 + (t.taxa_venda || 6) / 100, 1 / 12) * (1 + (f === "IPCA" ? ipcaMes : 0) / 100) - 1) * 100 * frac;
+      g.v += x.p.atual || 0; g.vr += (x.p.atual || 0) * x.r; g.carrego += (x.p.atual || 0) * carrego;
+      g.nomes.push(x.nome.replace(/^Tesouro /, ""));
     });
-    // total como linha do corpo: o <tfoot> o navegador repete no pe de cada pagina
-    h += '<tr class="total"><td colspan="4">Total</td><td>' + brl(tot) + "</td><td>" + sinal(U.lucro) + "</td><td>" +
-      (U.totalCusto ? sinal(U.lucro / U.totalCusto * 100, 1, "%") : "") + "</td><td>100,0%</td></tr></tbody></table></div></div>";
+    Object.keys(familias).forEach(function (f) {
+      var g = familias[f], r = g.vr / g.v, carrego = g.carrego / g.v;
+      var quem = (f === "IPCA" ? "Os títulos do Tesouro atrelados ao IPCA" : "Os títulos prefixados do Tesouro") +
+                 " (" + g.nomes.join(", ") + ")";
+      if (r > carrego + 0.4)
+        frases.push(quem + " subiram " + brl(r, 1) + "%: os juros recuaram, e a queda das taxas valoriza os títulos " +
+          "comprados num patamar mais alto.");
+      else if (r < carrego - 0.4)
+        frases.push(quem + (r < 0 ? " caíram " + brl(-r, 1) + "%" : " renderam só " + brl(r, 1) + "%") +
+          ": os juros subiram, e o preço desses títulos cai quando a taxa sobe. Levados até o vencimento, " +
+          "pagam a taxa contratada.");
+    });
+    var ibov = retornoIndice("ibov", mesAtual), outros = com.filter(function (x) { return x.p.classe !== "TD"; });
+    function sobre(x) {
+      var d = DADOS[x.p.ticker] || {}, verbo = x.r >= 0 ? "subiu " : "caiu ", txt = x.nome + " " + verbo + brl(Math.abs(x.r), 1) + "%";
+      if (x.p.classe === "FI") return "O fundo " + x.nome + " " + (x.r >= 0 ? "rendeu " : "perdeu ") + brl(Math.abs(x.r), 1) + "%" +
+        (x.p.cotaData ? " (cota de " + dmy(x.p.cotaData) + ")" : "");
+      if (x.p.classe === "RF") return x.nome + " rendeu " + brl(x.r, 2) + "% na curva";
+      if (d.fii) return txt + (provTMes[x.p.ticker] ? " e pagou R$ " + brl(provTMes[x.p.ticker]) + " em rendimentos" : "");
+      if (!d.etf && ibov !== null)
+        return txt + (Math.abs(x.r - ibov * 100) < 1 ? ", em linha com o Ibovespa" :
+          (x.r > ibov * 100 ? ", acima" : ", abaixo") + " do Ibovespa (" + pct(ibov * 100) + ")");
+      return txt;
+    }
+    var pos = outros.filter(function (x) { return x.contrib > 0; }).sort(function (a, b) { return b.contrib - a.contrib; })[0];
+    var neg = outros.filter(function (x) { return x.contrib < 0; }).sort(function (a, b) { return a.contrib - b.contrib; })[0];
+    if (pos) frases.push(sobre(pos) + (neg ? "" : ", e foi o que mais contribuiu") + ".");
+    if (neg) frases.push((pos ? "Na outra ponta, " : "") + sobre(neg).replace(/^O fundo/, pos ? "o fundo" : "O fundo") + ".");
+    if (Math.abs(aplicadoMes) >= 0.5)
+      frases.push(aplicadoMes > 0 ? "Você aplicou R$ " + brl(aplicadoMes, 0) + " no mês, que não contam como rendimento."
+                                  : "Você retirou R$ " + brl(-aplicadoMes, 0) + " no mês.");
+    if (provMes >= 0.5 && !(pos && DADOS[pos.p.ticker] && DADOS[pos.p.ticker].fii))
+      frases.push("Recebeu R$ " + brl(provMes) + " em proventos.");
+    h += '<div class="nota"><b class="t">Nota do mês</b><div contenteditable="true" spellcheck="false">' +
+      esc(frases.join(" ")) + "</div></div>";
 
-    // ---- como ler + aviso ----
-    h += '<div class="aviso-rel"><b>Como ler.</b> Valores pelo fechamento mais recente de cada ativo: ações, FIIs e ETFs ' +
-      "pela B3; fundos pela última cota informada à CVM, já líquida das taxas do fundo; Tesouro pelo preço de venda " +
-      "do Tesouro Direto; renda fixa bancária na curva, antes do IR. Preço médio pela convenção brasileira (a venda não " +
-      "mexe na média). Rentabilidade ponderada no tempo, mês a mês, com os proventos reinvestidos: aporte e resgate não " +
-      "contam como rendimento. Sem IR, corretagem e custódia. O mês corrente é parcial." +
-      "<br><br><b>Relatório informativo</b>, montado a partir das operações que você lançou: confira com os extratos " +
-      "da corretora, do banco e do Tesouro Direto. Não é recomendação de compra ou venda. Rentabilidade passada não é " +
-      "garantia de rentabilidade futura." +
-      "<br><br>Muita Ação · gerado em " + dmy(HOJE) + " às " +
-      String(agora.getHours()).padStart(2, "0") + ":" + String(agora.getMinutes()).padStart(2, "0") + "</div>";
+    var agora = new Date();
+    h += '<div class="aviso-rel">Valores pelo fechamento mais recente de cada ativo (fundos pela última cota informada ' +
+      "à CVM; renda fixa na curva, antes do IR). \"No mês\" é a variação do preço desde o fim de " +
+      MESES_LONGOS[+mesAnt.slice(5, 7) - 1] + ". Relatório informativo, montado a partir das operações lançadas: não é " +
+      "recomendação de compra ou venda, e rentabilidade passada não é garantia de rentabilidade futura. " +
+      "Muita Ação · gerado em " + dmy(HOJE) + " às " + String(agora.getHours()).padStart(2, "0") + ":" +
+      String(agora.getMinutes()).padStart(2, "0") + ".</div>";
     return h + "</div>";
   }
 
