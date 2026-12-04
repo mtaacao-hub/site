@@ -78,8 +78,7 @@
     margin-bottom:12px;font-size:.8rem}
   .controles label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;
     color:var(--ink-2);font-weight:600}
-  .controles input[type=number]{width:58px;padding:4px 6px;border-radius:6px;
-    border:1px solid var(--line-forte);font-family:var(--font);font-size:.8rem;text-align:right}
+  .controles .ipca-x{display:inline-flex;align-items:center;gap:4px;color:var(--ink-2);font-weight:600}
   .controles select{padding:5px 8px;border-radius:6px;border:1px solid var(--line-forte);
     font-family:var(--font);font-size:.8rem;background:var(--card);color:var(--ink)}
   .grafico{position:relative}
@@ -728,10 +727,19 @@
       '<label><input type="checkbox" id="c-reinv"' + (EST.reinvestir ? " checked" : "") +
       ">Reinvestir proventos</label>" +
       INDICES.map(function (s) {
-        return '<label><input type="checkbox" data-serie="' + s.k + '"' + (EST.on[s.k] ? " checked" : "") +
+        var cb = '<label><input type="checkbox" data-serie="' + s.k + '"' + (EST.on[s.k] ? " checked" : "") +
           '><span class="amostra" style="background:var(--s-' + s.k + ')"></span>' +
-          (s.k === "ipca" ? 'IPCA+<input type="number" id="c-x" min="0" max="8" step="0.5" value="' + EST.x +
-            '" aria-label="Juro real acima do IPCA, % ao ano">%' : esc(s.nome)) + "</label>";
+          (s.k === "ipca" ? "IPCA+" : esc(s.nome)) + "</label>";
+        if (s.k !== "ipca") return cb;
+        // lista, nao input numerico: no celular o numerico nao tem setas e,
+        // dentro do <label>, o toque marcava a caixa em vez de abrir o teclado
+        var xs = [];
+        for (var x = 0; x <= 8; x += 0.5) xs.push(x);
+        if (xs.indexOf(EST.x) < 0) { xs.push(EST.x); xs.sort(function (a, b) { return a - b; }); }
+        return '<span class="ipca-x">' + cb + '<select id="c-x" aria-label="Juro real acima do IPCA, % ao ano">' +
+          xs.map(function (x) {
+            return '<option value="' + x + '"' + (x === EST.x ? " selected" : "") + ">" + brl(x, x % 1 ? 1 : 0) + "</option>";
+          }).join("") + "</select>%</span>";
       }).join("") + "</div>";
 
     if (!todos.length) {
