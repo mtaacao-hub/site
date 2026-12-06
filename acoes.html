@@ -534,7 +534,16 @@
     // acoes_por_unit = quantas acoes (ON-equivalentes) o papel vale: numa unit
     // e a composicao; numa classe com peso economico (Iguatemi: a PN recebe
     // 3x o provento da ON) e o peso. Nos dois casos o resumo e por acao.
-    if (m.acoes_por_unit) {
+    // BDR (emissor estrangeiro que manda balanco a CVM, em reais): o preco e
+    // do recibo e o resumo e por acao do emissor; acoes_por_unit < 1 quando
+    // o BDR vale uma fracao da acao (AURA33: 3 BDRs = 1 acao)
+    if (m.bdr) {
+      var kb = m.acoes_por_unit || 1;
+      avisos.push('<span class="tag">BDR de empresa estrangeira, balanço enviado à CVM' +
+        (kb === 1 ? '' : kb < 1
+          ? '; ' + Math.round(1 / kb) + ' BDRs valem 1 ação, e LPA e VPA abaixo são por ação'
+          : '; cada BDR vale ' + String(kb).replace('.', ',') + ' ações, e LPA e VPA abaixo são por ação') + '</span>');
+    } else if (m.acoes_por_unit) {
       var ehUnit = /11$/.test(ticker);
       avisos.push('<span class="tag">' + (ehUnit
         ? 'unit: vale ' + String(m.acoes_por_unit).replace('.', ',') + ' ações; LPA e VPA abaixo são por ação'
@@ -1488,7 +1497,8 @@
     $("corpo").innerHTML = itens.length ? itens.map(function (x) {
       var o = x.ord;
       return '<tr data-t="' + x.ticker + '"><td><a class="lk" href="?t=' + encodeURIComponent(x.ticker) + '">' +
-        esc(x.ticker) + "</a></td><td>" + esc(x.nome) + '</td><td title="' + esc(x.setor || "") + '">' +
+        esc(x.ticker) + "</a>" + (x.mercado.bdr ? ' <small class="na" title="BDR: recibo de ação de empresa estrangeira que manda balanço à CVM">BDR</small>' : "") +
+        "</td><td>" + esc(x.nome) + '</td><td title="' + esc(x.setor || "") + '">' +
         esc(x.subsetor || "—") + "</td>" +
         "<td>" + num(x.mercado.preco) + "</td><td>" + num(o.p_l) + "</td>" +
         "<td>" + num(o.p_vp) + "</td><td>" + num(o.ev_ebit) + "</td><td>" + num(o.dy, 1, "%") + "</td>" +
