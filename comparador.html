@@ -1037,10 +1037,15 @@
   });
 
   // ---------- carga ----------
+  // bdrs-sec.json: BDRs de empresa que nao manda balanco a CVM (NVDC34,
+  // GOGL34...), no formato de `empresas`, com os eventos por ticker
   Promise.all([json("dados-cvm.json"), json("tesouro.json"), json("benchmarks.json"),
-               json("historico.json"), json("proventos.json")])
+               json("historico.json"), json("proventos.json"), json("bdrs-sec.json")])
   .then(function (r) {
-    var b = r[0];
+    var b = r[0], sec = r[5];
+    if (b && sec && sec.empresas) Object.keys(sec.empresas).forEach(function (k) {
+      if (!b.empresas[k]) b.empresas[k] = sec.empresas[k];
+    });
     if (b) {
       Object.keys(b.empresas).forEach(function (cnpj) {
         var e = b.empresas[cnpj];

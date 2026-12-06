@@ -103,6 +103,7 @@
   .pos{color:var(--verde)} .neg{color:var(--vermelho)} .na{color:var(--ink-3)}
   .mini{font-size:.7rem;color:var(--ink-3);font-weight:600}
   .mini.alerta{color:#8A6D12}
+  .rodape-quadro{margin-top:6px}
   a.ficha{color:inherit;text-decoration:none;border-bottom:1px dotted var(--ink-3)}
   a.ficha:hover{color:var(--gold-ink);border-bottom-color:var(--gold-ink)}
   button.x{background:none;border:0;color:var(--ink-3);cursor:pointer;font-size:1rem;
@@ -1263,7 +1264,7 @@
     });
     ops = ops.filter(function (o) { return !fora[o.ticker]; });
     var nomesFora = Object.keys(fora).map(function (t) { return rotulo(t, fora[t]); });
-    if (!ops.length) return { fora: nomesFora };
+    if (!ops.length) return { fora: nomesFora, foraT: Object.keys(fora) };
 
     // eventos de cada mes: operacoes e datas-ex, em ordem de data. Na mesma
     // data, a data-ex vem ANTES da compra: quem compra no dia ex nao recebe.
@@ -1363,7 +1364,7 @@
       var s = saltosSuspeitos(t, ops[0].data, hoje);
       if (s.length) avisos.push(t + ": " + s.join(", "));
     });
-    return { serie: serie, fora: nomesFora, saltos: avisos,
+    return { serie: serie, fora: nomesFora, foraT: Object.keys(fora), saltos: avisos,
              proventos: proventosTotal, mesAtual: mesAtual };
   }
 
@@ -1700,8 +1701,10 @@
 
   function pct(v) { return v === null || v === undefined || !isFinite(v) ? "—" : (v >= 0 ? "+" : "") + brl(v, 1) + "%"; }
   // investido = compras - vendas (resgate de renda fixa pelo valor resgatado)
-  function investidoAte(dia) {
+  // `sem`: tickers deixados de fora (sem historico de preco, fora da serie)
+  function investidoAte(dia, sem) {
     return OPS.reduce(function (s, o) {
+      if (sem && sem.indexOf(o.ticker) >= 0) return s;
       return o.data && o.data <= dia ? s + (o.op === "C" ? 1 : -1) * o.qtd * o.preco : s; }, 0);
   }
   function fimDoMes(k) { return k + "-" + String(diasNoMes(k)).padStart(2, "0"); }
@@ -1721,6 +1724,12 @@
       if (x.k === mesAtual) { rMes = x.r; provMes = x.p || 0; provTMes = x.pt || {}; }
     });
     var investido = investidoAte(HOJE), ganho = tot - investido;
+    // ativo sem historico de preco (BDR recem-chegado, papel novo) fica fora
+    // da serie: nas datas passadas sai do investido E do patrimonio, com
+    // asterisco, para o ganho nao virar uma perda falsa
+    var semT = (c && c.foraT) || [];
+    var semNomes = semT.map(function (t) { return rotulo(t, classeDe(OPS.filter(function (o) { return o.ticker === t; })[0] || {})); });
+    function incompleto(dia) { return semT.length && investidoAte(dia) !== investidoAte(dia, semT); }
 
     var h = '<div class="cab"><div class="marca-rel">' +
       '<svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">' +
@@ -1745,12 +1754,12 @@
     if (primeiro) {
       for (var a = +primeiro.slice(0, 4); a < +mesAtual.slice(0, 4); a++) {
         var k = a + "-12";
-        linhas.push(["Fim de " + a + (k === mesAnt ? " <span class=\"mini\">(mês passado)</span>" : ""),
-                     investidoAte(a + "-12-31"), vMes[k]]);
+        linhas.push(["Fim de " + a + (k === mesAnt ? " <span class=\"mini\">(mês passado)</span>" : "") +
+                     (incompleto(a + "-12-31") ? "*" : ""), investidoAte(a + "-12-31", semT), vMes[k]]);
       }
       if (mesAnt.slice(5) !== "12" && mesAnt >= primeiro.slice(0, 7))
-        linhas.push(["Fim de " + MESES_LONGOS[+mesAnt.slice(5, 7) - 1] + " de " + mesAnt.slice(0, 4),
-                     investidoAte(fimDoMes(mesAnt)), vMes[mesAnt]]);
+        linhas.push(["Fim de " + MESES_LONGOS[+mesAnt.slice(5, 7) - 1] + " de " + mesAnt.slice(0, 4) +
+                     (incompleto(fimDoMes(mesAnt)) ? "*" : ""), investidoAte(fimDoMes(mesAnt), semT), vMes[mesAnt]]);
     }
     linhas.push(["Hoje <span class=\"mini\">" + dmy(HOJE) + "</span>", investido, tot, true]);
     h += "<h2>Patrimônio</h2><div class=\"quadro\"><table><thead><tr><th></th><th>Investido</th><th>Patrimônio</th>" +
@@ -1758,7 +1767,10 @@
         var ok = l[2] !== null && l[2] !== undefined;
         return "<tr" + (l[3] ? ' class="agora"' : "") + "><td>" + l[0] + "</td><td>R$ " + brl(l[1]) + "</td><td>" +
           (ok ? "R$ " + brl(l[2]) : '<span class="na">—</span>') + "</td><td>" + (ok ? sinal(l[2] - l[1]) : "") + "</td></tr>";
-      }).join("") + "</tbody></table></div>";
+      }).join("") + "</tbody></table></div>" +
+      (linhas.some(function (l) { return /\*$/.test(l[0]); })
+        ? '<div class="mini rodape-quadro">* Sem ' + esc(semNomes.join(", ")) + ", que ainda não " +
+          (semNomes.length > 1 ? "têm" : "tem") + " histórico de preço.</div>" : "");
 
     // ---- cada ativo no mes: variacao do preco (da cota, no fundo; da curva, na renda fixa) ----
     var ativos = U.abertas.map(function (p) {
@@ -1788,7 +1800,13 @@
     var dia = +HOJE.slice(8, 10), frac = dia / diasNoMes(mesAtual);
     var ateHoje = dia < diasNoMes(mesAtual) ? " (até o dia " + dia + ")" : "";
     var frases = [];
-    if (rMes !== null && vAnt)
+    if (rMes !== null && vAnt && incompleto(fimDoMes(mesAnt)))
+      // a serie nao tem o ativo sem historico: o "de R$ X para R$ Y" misturaria
+      // um mes sem ele com um hoje com ele
+      frases.push("Em " + nomeMes + ateHoje + ", sua carteira " + (rMes >= 0 ? "rendeu " : "recuou ") +
+        brl(Math.abs(rMes * 100), 1) + "%, sem contar " + semNomes.join(", ") + ", que ainda não " +
+        (semNomes.length > 1 ? "têm" : "tem") + " histórico de preço.");
+    else if (rMes !== null && vAnt)
       frases.push("Em " + nomeMes + ateHoje + ", sua carteira " + (rMes >= 0 ? "rendeu " : "recuou ") +
         brl(Math.abs(rMes * 100), 1) + "%, de R$ " + brl(vAnt, 0) + " para R$ " + brl(tot, 0) + ".");
     else
@@ -1828,7 +1846,8 @@
         (x.p.cotaData ? " (cota de " + dmy(x.p.cotaData) + ")" : "");
       if (x.p.classe === "RF") return x.nome + " rendeu " + brl(x.r, 2) + "% na curva";
       if (d.fii) return txt + (provTMes[x.p.ticker] ? " e pagou R$ " + brl(provTMes[x.p.ticker]) + " em rendimentos" : "");
-      if (!d.etf && ibov !== null)
+      // BDR de empresa americana nao se mede contra o Ibovespa
+      if (!d.etf && !d.sec && ibov !== null)
         return txt + (Math.abs(x.r - ibov * 100) < 1 ? ", em linha com o Ibovespa" :
           (x.r > ibov * 100 ? ", acima" : ", abaixo") + " do Ibovespa (" + pct(ibov * 100) + ")");
       return txt;
@@ -2264,10 +2283,22 @@
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).catch(function () { return null; });
-  Promise.all([fetch("dados-cvm.json").then(function (r) { return r.json(); }), tesouro])
+  // BDRs de empresa que nao manda balanco a CVM (NVDC34, GOGL34, ROXO34...):
+  // arquivo proprio do pipeline, mesmo formato de `empresas`, com
+  // eventos_por_ticker (NVDC34 10:1 em 2024). Opcional, como o Tesouro
+  var bdrsSec = fetch("bdrs-sec.json").then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).catch(function () { return null; });
+  Promise.all([fetch("dados-cvm.json").then(function (r) { return r.json(); }), tesouro, bdrsSec])
   .then(function (res) {
-    var b = res[0], td = res[1];
+    var b = res[0], td = res[1], sec = res[2];
     BASE = b;
+    // junta na carga, como a acoes.html: o preco-teto sai pela mesma conta
+    // (resumo por acao do emissor x acoes_por_unit, que aqui e < 1)
+    if (sec && sec.empresas) Object.keys(sec.empresas).forEach(function (k) {
+      if (!b.empresas[k]) b.empresas[k] = sec.empresas[k];
+    });
     if (td && td.titulos) {
       TESOURO = td.titulos;
       TD_DATA = td.data;
@@ -2282,7 +2313,8 @@
       var e = b.empresas[cnpj];
       Object.keys(e.mercado || {}).forEach(function (t) {
         DADOS[t] = { mercado: e.mercado[t], resumo: e.resumo || {}, nome: e.nome,
-                     setor: e.setor_b3 || e.setor, eventos: eventosDe(e, t) };
+                     setor: e.setor_b3 || e.setor, eventos: eventosDe(e, t),
+                     sec: e.fonte === "sec" };
       });
     });
     // ETF: so cotacao, sem fundamento -- resumo vazio faz o tetoMedio sair
