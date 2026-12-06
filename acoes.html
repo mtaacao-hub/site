@@ -537,7 +537,22 @@
     // BDR (emissor estrangeiro que manda balanco a CVM, em reais): o preco e
     // do recibo e o resumo e por acao do emissor; acoes_por_unit < 1 quando
     // o BDR vale uma fracao da acao (AURA33: 3 BDRs = 1 acao)
-    if (m.bdr) {
+    var empF = BASE.empresas[item.cnpj] || {};
+    if (m.bdr && empF.fonte === "sec") {
+      // BDR de empresa que NAO manda nada a CVM: balanco da SEC, em dolar
+      // (a XP publica em reais), convertido pela PTAX; resumo por acao do emissor
+      var ks = m.acoes_por_unit || 1, bal = empF.balanco || {};
+      avisos.push('<span class="tag">BDR de empresa estrangeira, balanço da SEC (EUA)' +
+        (empF.cambio ? ' em dólar, convertido pela PTAX de ' + dataBR(empF.cambio.data) + ' (R$ ' + brl(empF.cambio.ptax, 4) + ')' : '') +
+        (ks < 1 ? '; ' + Math.round(1 / ks) + ' BDRs valem 1 ação, e LPA e VPA abaixo são por ação' : '') + '</span>');
+      if (bal.anual_apenas)
+        avisos.push('<span class="tag alerta">números do balanço anual de ' + dataBR(bal.ate) +
+          ': empresa estrangeira só entrega o anual estruturado à SEC (o trimestre sai sem esse formato)</span>');
+      else if (r.lpa_ttm_calc === undefined)
+        avisos.push('<span class="tag alerta">sem lucro de 12 meses: a empresa ainda não tem quatro trimestres entregues à SEC</span>');
+      if (m.dy > 0 && empF.retencao_eua)
+        avisos.push('<span class="tag">dividend yield pelo provento que a B3 paga ao BDR, já sem o imposto retido nos EUA</span>');
+    } else if (m.bdr) {
       var kb = m.acoes_por_unit || 1;
       avisos.push('<span class="tag">BDR de empresa estrangeira, balanço enviado à CVM' +
         (kb === 1 ? '' : kb < 1
@@ -1062,6 +1077,9 @@
       return;
     }
     var fin = !!(item.resumo && item.resumo.financeira);
+    // BDR com balanco da SEC: os anos vem na moeda do balanco (dolar), para o
+    // grafico nao misturar cambio com crescimento
+    var MI = (emp && emp.moeda === "USD") ? "US$ milhões" : "R$ milhões";
     var temReceita = anos.some(function (a) { return anosObj[a].receita; });
     var temTrim = !!(TRIM && TRIM[cnpj] && TRIM[cnpj].q && TRIM[cnpj].q.length >= 4);
     // alguns campos faltam em parte da base (holding sem lucro do
@@ -1124,26 +1142,26 @@
     }
     if (temReceita) {
       defs.push({ c: "receita", t: fin ? "Receita de intermediação financeira" : "Receita líquida",
-                  s: "R$ milhões", series: [{ nome: "Receita", cor: COR.azul,
+                  s: MI, series: [{ nome: "Receita", cor: COR.azul,
                      valores: col("receita", milhoes) }],
                   tri: function (v) { return [{ nome: "Receita", cor: COR.azul, valores: v.milhoes("receita") }]; } });
     }
-    defs.push({ c: "lucro", t: "Lucro líquido e proventos", s: "R$ milhões, do controlador",
+    defs.push({ c: "lucro", t: "Lucro líquido e proventos", s: MI + ", do controlador",
                 series: [{ nome: "Lucro", cor: COR.azul, valores: col(["lucro_ctrl", "lucro"], milhoes) },
                          { nome: "Proventos", cor: COR.verde,
                            valores: col("dividendos", milhoes) }],
                 tri: function (v) { return [{ nome: "Lucro", cor: COR.azul, valores: v.milhoes("lucro") }]; } });
     if (!fin && temReceita) {
-      defs.push({ c: "ebitda", t: "EBITDA", s: "R$ milhões — EBIT contábil mais depreciação",
+      defs.push({ c: "ebitda", t: "EBITDA", s: MI + " — EBIT contábil mais depreciação",
                   series: [{ nome: "EBITDA", cor: COR.azul, valores: col("ebitda", milhoes) },
                            { nome: "Depreciação", cor: COR.cinza,
                              valores: col("depreciacao", milhoes) }] });
-      defs.push({ c: "ebit", t: "EBIT", s: "R$ milhões, as duas convenções",
+      defs.push({ c: "ebit", t: "EBIT", s: MI + ", as duas convenções",
                   series: [{ nome: "Contábil", cor: COR.azul, valores: col("ebit_contabil", milhoes) },
                            { nome: "Recorrente", cor: COR.ouro, valores: col("ebit", milhoes) }],
                   tri: function (v) { return [{ nome: "Contábil", cor: COR.azul, valores: v.milhoes("ebit") }]; } });
       if (temTrim) {
-        defs.push({ c: "res_fin", t: "Resultado financeiro", s: "R$ milhões — receitas menos despesas financeiras",
+        defs.push({ c: "res_fin", t: "Resultado financeiro", s: MI + " — receitas menos despesas financeiras",
                     series: [{ nome: "Resultado financeiro", cor: COR.cinza,
                                valores: anualDoTrim(cnpj, "res_fin", anos) }],
                     tri: function (v) { return [{ nome: "Resultado financeiro", cor: COR.cinza, valores: v.milhoes("res_fin") }]; } });
@@ -1158,15 +1176,15 @@
                   tri: function (v) { return [{ nome: "EBIT", tipo: "linha", cor: COR.ouro, valores: v.margem("ebit") },
                                               { nome: "Líquida", tipo: "linha", cor: COR.verde, valores: v.margem("lucro") }]; } });
     }
-    defs.push({ c: "patrimonio", t: "Patrimônio líquido e ativo", s: "R$ milhões",
+    defs.push({ c: "patrimonio", t: "Patrimônio líquido e ativo", s: MI,
                 series: [{ nome: "Ativo", cor: COR.cinza, valores: col("ativo_total", milhoes) },
                          { nome: "Patrimônio", cor: COR.azul, valores: col("pl", milhoes) }] });
     if (!fin) {
-      defs.push({ c: "divida", t: "Dívida", s: "R$ milhões",
+      defs.push({ c: "divida", t: "Dívida", s: MI,
                   series: [{ nome: "Bruta", cor: COR.cinza, valores: col("divida_bruta", milhoes) },
                            { nome: "Líquida", tipo: "linha", cor: COR.vermelho,
                              valores: col("divida_liquida", milhoes) }] });
-      defs.push({ c: "caixa", t: "Caixa gerado e investido", s: "R$ milhões",
+      defs.push({ c: "caixa", t: "Caixa gerado e investido", s: MI,
                   series: [{ nome: "Operacional", cor: COR.verde, valores: col("fco", milhoes) },
                            { nome: "CAPEX", cor: COR.vermelho, valores: col("capex", milhoes) }] });
     }
@@ -1497,7 +1515,7 @@
     $("corpo").innerHTML = itens.length ? itens.map(function (x) {
       var o = x.ord;
       return '<tr data-t="' + x.ticker + '"><td><a class="lk" href="?t=' + encodeURIComponent(x.ticker) + '">' +
-        esc(x.ticker) + "</a>" + (x.mercado.bdr ? ' <small class="na" title="BDR: recibo de ação de empresa estrangeira que manda balanço à CVM">BDR</small>' : "") +
+        esc(x.ticker) + "</a>" + (x.mercado.bdr ? ' <small class="na" title="BDR: recibo de ação de empresa estrangeira' + (x.sec ? ', com balanço da SEC (EUA)' : ' que manda balanço à CVM') + '">BDR</small>' : "") +
         "</td><td>" + esc(x.nome) + '</td><td title="' + esc(x.setor || "") + '">' +
         esc(x.subsetor || "—") + "</td>" +
         "<td>" + num(x.mercado.preco) + "</td><td>" + num(o.p_l) + "</td>" +
@@ -1511,10 +1529,19 @@
   // ---------- carga ----------
   Promise.all([
     fetch("dados-cvm.json").then(function (r) { return r.json(); }),
-    Promise.resolve({}),
+    // BDRs de empresa americana: balanco da SEC, arquivo proprio do pipeline
+    // (extrair_sec.py); sem ele a lista fica so com a base da CVM
+    fetch("bdrs-sec.json").then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch("series-indicadores.json").then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (res) {
     BASE = res[0]; SERIES = res[2] || {};
+    var sec = res[1] || {};
+    Object.keys(sec.empresas || {}).forEach(function (k) {
+      if (!BASE.empresas[k]) BASE.empresas[k] = sec.empresas[k];
+    });
+    Object.keys(sec.series || {}).forEach(function (t) {
+      if (!SERIES[t]) SERIES[t] = sec.series[t];
+    });
     Object.keys(BASE.empresas).forEach(function (cnpj) {
       var e = BASE.empresas[cnpj], r = e.resumo || {};
       Object.keys(e.mercado || {}).forEach(function (t) {
@@ -1534,7 +1561,7 @@
           valor_mercado: (m.preco && r.acoes_atual) ? m.preco / (m.acoes_por_unit || 1) * r.acoes_atual : null
         };
         LISTA.push({
-          ticker: t, cnpj: cnpj, nome: e.nome,
+          ticker: t, cnpj: cnpj, nome: e.nome, sec: e.fonte === "sec",
           setor: e.setor_b3 || e.setor, subsetor: e.subsetor,
           resumo: r, mercado: m, ord: ord
         });
