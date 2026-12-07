@@ -1018,6 +1018,20 @@
       "distribuído por igual pelos dias úteis do mês.");
     if (semDado.length) a.push("<b>Sem histórico</b> para: " + esc(semDado.join(", ")) + ".");
     series.forEach(function (s) {
+      // o mesmo aviso da carteira: salto entre dois pregoes que os eventos
+      // nao explicam (desdobramento de BDR que faltou na lista, por exemplo)
+      if (s.a.tipo === "A") {
+        var p = precosAtivo(s.a) || [], sal = [];
+        for (var i = 1; i < p.length; i++) {
+          if (d0 && p[i][0] <= d0) continue;
+          var r = p[i][1] / p[i - 1][1];
+          if (r < 0.55 || r > 1.8) sal.push(dataBR(p[i][0]) + " (" + (r > 1 ? "+" : "") + brl((r - 1) * 100, 0) + "%)");
+        }
+        if (sal.length) a.push('<b style="color:var(--vermelho)">Atenção:</b> variação brusca entre dois pregões em ' +
+          esc(s.nome) + ": " + esc(sal.slice(-3).join(", ")) + ". O histórico já é ajustado pelos desdobramentos e " +
+          "grupamentos que a B3 publica, e este salto não está entre eles: se foi um evento não listado, o " +
+          "resultado desse período está errado.");
+      }
       if (s.a.tipo === "FI") {
         var f = B.fundos && B.fundos[s.a.id];
         if (f && f.saltos) a.push('<b style="color:var(--vermelho)">Atenção:</b> a cota do ' + esc(s.nome) +
