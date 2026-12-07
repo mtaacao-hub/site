@@ -128,7 +128,11 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var HOJE = new Date().toISOString().slice(0, 10), MES_ATUAL = HOJE.slice(0, 7);
+  // a data de Sao Paulo, nao a UTC: depois das 21h a UTC ja e amanha
+  var HOJE = (function () {
+    try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
+    catch (e) { return new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); }
+  })(), MES_ATUAL = HOJE.slice(0, 7);
   var B = { lista: null, idx: null, atual: null, data: null, mesFechado: null,
             lotes: {}, fichas: {}, bench: null };
   var EST = { chave: null, periodo: "60" };
@@ -376,7 +380,7 @@
 
     $("conteudo").innerHTML = h;
     desenharRent(f);
-    if (fi.pl_mi) barras("g-pl", fi.pl_mi, function (v) { return brl(v, v < 10 ? 1 : 0); });
+    if (fi.pl_mi) barras("g-pl", fi.pl_mi, function (v) { return brl(v, v && v < 10 ? 1 : 0); });
     if (fi.cotistas) barras("g-cot", fi.cotistas, function (v) { return brl(v, 0); });
     if (feeders.length) {
       Promise.all(feeders.slice(0, 40).map(function (x) { return lote("m", x.chave); })).then(function () {

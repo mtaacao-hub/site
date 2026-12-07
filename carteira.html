@@ -433,7 +433,7 @@
     var t = TESOURO && TESOURO[ticker];
     if (!t || !t.fluxos || !t.fluxos.length) return null;
     var ops = OPS.filter(function (o) { return classeDe(o) === "TD" && o.ticker === ticker; });
-    var umAno = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+    var umAno = new Date(Date.parse(HOJE) - 365 * 864e5).toISOString().slice(0, 10);
     var r = { total: 0, n: 0, ano: 0, tipo: t.fluxos[0][2] };
     t.fluxos.forEach(function (f) {
       var q = 0;
@@ -734,7 +734,12 @@
   // Quando uma classe foge da regra da empresa (Santander 2014: a ON e a PN
   // agruparam 55:1 e a unit SANB11 nao se mexeu), o pipeline manda a lista
   // propria do ticker em `eventos_por_ticker`, que tem precedencia.
-  var HOJE = new Date().toISOString().slice(0, 10);
+  // a data de Sao Paulo, nao a UTC: depois das 21h a UTC ja e amanha (o
+  // relatorio saia "posicao em" amanha e a renda fixa contava um dia a mais)
+  var HOJE = (function () {
+    try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
+    catch (e) { return new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); }
+  })();
   function eventosDe(e, ticker) {
     var vistos = {}, porData = {};
     var lista = (e.eventos_por_ticker || {})[ticker] || e.eventos_acionarios || [];
@@ -752,6 +757,17 @@
     if (!ev) return 1;
     for (var i = 0; i < ev.length; i++) if (ev[i][0] >= d) f *= ev[i][1];
     return f;
+  }
+  // provento por cota de hoje em 12 meses, sem amortizacao (o sentido do
+  // `dpa` do FII), pelo proventos.json: ETF, Fiagro, FI-Infra e FIP-IE nao
+  // trazem `dpa` no dados-cvm. So depois que o comparador carrega o arquivo
+  function dpa12(ticker) {
+    var ini = new Date(Date.parse(HOJE) - 365 * 864e5).toISOString().slice(0, 10), s = 0;
+    ((CMP.prov && CMP.prov[ticker]) || []).forEach(function (x) {
+      if (x[0] <= ini || x[0] > HOJE || /SUBSCRI|AMORTIZA/i.test(x[2] || "")) return;
+      s += x[1] / fatorAte(ticker, x[0]);
+    });
+    return s > 0 ? s : null;
   }
   // a operacao nas acoes de hoje (Tesouro nao tem evento)
   function opHoje(o) {
@@ -888,6 +904,7 @@
       p.atual = p.preco ? p.preco * p.qtd : null;
       p.lucro = p.atual === null ? null : p.atual - p.custo;
       p.dpa = d ? (d.mercado.dpa !== undefined ? d.mercado.dpa : null) : null;
+      if (p.dpa === null && d && d.etf && CMP.prov) p.dpa = dpa12(p.ticker);
       p.proventos = p.dpa ? p.dpa * p.qtd : null;
       p.yoc = p.dpa && p.pm ? p.dpa / p.pm * 100 : null;
       p.setor = d ? (d.setor || "Sem setor") : "Sem setor";
@@ -994,7 +1011,8 @@
         return "<tr><td>" + linkFicha(p.ticker, "A", p.ticker) + "</td><td>" + num(p.dpa, 4) + "</td>" +
           "<td>" + num(p.proventos) + "</td>" +
           "<td>" + num(p.yoc, 2, "%") + "</td>" +
-          "<td>" + num(d && d.mercado.dy, 2, "%") + "</td></tr>";
+          "<td>" + num(d && d.mercado.dy !== undefined ? d.mercado.dy :
+                       (p.dpa && p.preco ? p.dpa / p.preco * 100 : null), 2, "%") + "</td></tr>";
       }).join("") : '<tr><td colspan="5" class="na">Nenhuma posição com provento nos últimos 12 meses.</td></tr>') +
       "</tbody></table></div>";
 
@@ -1160,7 +1178,9 @@
       .then(function (r) {
         CMP.hist = r[0]; CMP.bench = r[1] && r[1].series; CMP.prov = r[2];
         CMP.carregado = true;
-        desenharComparador();
+        // com o proventos.json na mao, o ETF/Fiagro ganha o provento de 12m
+        if (OPS.some(function (o) { return DADOS[o.ticker] && DADOS[o.ticker].etf; })) render();
+        else desenharComparador();
       }).catch(function (e) {
         // erro de conta aqui nao pode derrubar a carteira: mostra e segue
         var el = $("comparador");
@@ -1251,7 +1271,7 @@
   }
 
   function calcularCarteira() {
-    var hoje = new Date().toISOString().slice(0, 10), mesAtual = hoje.slice(0, 7);
+    var hoje = HOJE, mesAtual = hoje.slice(0, 7);
     var ops = OPS.filter(function (o) { return o.data; }).map(opHoje)
                  .sort(function (a, b) { return a.data.localeCompare(b.data); });
     if (!ops.length) return null;
@@ -1975,7 +1995,7 @@
     if (!erro && !(p > 0)) erro = "Preço tem que ser maior que zero.";
     if (erro) { $("erro").textContent = erro; $("erro").hidden = false; return; }
     $("erro").hidden = true;
-    gravarOp({ data: $("f-data").value || new Date().toISOString().slice(0, 10),
+    gravarOp({ data: $("f-data").value || HOJE,
                ticker: t, classe: classe, op: $("f-op").value, qtd: q, preco: p });
     $("f-qtd").value = ""; $("f-preco").value = ""; $("f-ticker").value = "";
     delete $("f-ticker").dataset.chave;
@@ -2276,7 +2296,7 @@
   });
 
   // ---------- carga ----------
-  $("f-data").value = new Date().toISOString().slice(0, 10);
+  $("f-data").value = HOJE;
   // o Tesouro e opcional: se o arquivo falhar, a carteira de acoes abre igual
   // e as posicoes em titulo aparecem como "sem cotacao"
   var tesouro = fetch("tesouro.json").then(function (r) {
