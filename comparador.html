@@ -337,10 +337,11 @@
     }
     return p.length ? p : null;
   }
-  // provento na base de hoje, [[data, R$, data-com?]]: data-ex na acao;
-  // data-com no RENDIMENTO e na AMORTIZACAO (FII e, desde 01/12/2026, ETF que
-  // distribui -- decidido pelo tipo, como na carteira); dia do pagamento no
-  // Tesouro (cupom e parcela do Educa+/Renda+)
+  // provento na base de hoje, [[data, R$, data-com?]]: o proventos.json
+  // grava o ULTIMO DIA COM em todo tipo (dividendo, JCP, rendimento,
+  // amortizacao; o pipeline mediu: UNIP6 R$ 6,48 em 05/12/2025, o preco cai
+  // em 08/12). Ate 07/12/2026 a acao era lida como data-ex, um pregao antes
+  // da queda. No Tesouro, o dia do pagamento (cupom e parcela do Educa+/Renda+)
   function proventosAtivo(a) {
     var out = [];
     if (a.tipo === "TD") {
@@ -350,7 +351,7 @@
       ((B.prov && B.prov[a.id]) || []).forEach(function (x) {
         // SUBSCRICAO e preco do direito de subscrever, nao dinheiro recebido
         if (/SUBSCRI/i.test(x[2] || "")) return;
-        out.push([x[0], x[1] / fatorAte(a.id, x[0]), /RENDIMENTO|AMORTIZA/i.test(x[2] || "")]);
+        out.push([x[0], x[1] / fatorAte(a.id, x[0]), true]);
       });
     }
     return out.sort(porData);
@@ -1002,7 +1003,7 @@
     if (tipos.A) a.push("<b>Ações, FIIs e ETFs:</b> fechamento (semanal antes dos últimos 12 meses, diário " +
       "depois), ajustado pelos desdobramentos e grupamentos. " + (EST.reinvestir
         ? "Proventos (dividendo, JCP bruto, rendimento e amortização de FII) reinvestidos no fechamento " +
-          "anterior à data-ex (no FII, na data-com)."
+          "do pregão seguinte à data-com (o último dia em que a compra ainda dá direito a eles), quando o preço já caiu."
         : "<b>Sem os proventos</b>: só a variação de preço. O Ibovespa e o S&amp;P daqui reinvestem os " +
           "deles, então nesse modo a comparação favorece os índices."));
     if (tipos.TD) a.push("<b>Tesouro:</b> preço de venda (resgate antecipado), semanal e diário no último " +

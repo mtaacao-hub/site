@@ -1152,8 +1152,9 @@
   // RETORNO PONDERADO NO TEMPO, mes a mes (Dietz modificado): o aporte e o
   // resgate entram ponderados pelos dias que ficaram no mes, de modo que
   // colocar dinheiro novo nao "rende". E o mesmo criterio de cota de fundo e
-  // o unico que se compara com um indice. Provento entra pela data-ex, como
-  // dinheiro recebido, sobre a quantidade que a pessoa tinha na vespera.
+  // o unico que se compara com um indice. Provento entra pela data-com (o
+  // ultimo dia com, que e a data do proventos.json em todo tipo), como
+  // dinheiro recebido, sobre a quantidade que a pessoa tinha no fim do dia.
   //
   // O primeiro mes nao entra: com a compra no dia 28, o Dietz divide o
   // resultado por 3/30 do aporte e amplia dez vezes. A serie comeca no
@@ -1270,6 +1271,20 @@
     return out;
   }
 
+  // o primeiro pregao depois de `d`, pelo calendario do CDI diario (dias
+  // uteis desde 2000); fora dele, o proximo dia de semana
+  function pregaoSeguinte(d) {
+    var cal = CMP.bench && CMP.bench.cdi && CMP.bench.cdi.diario;
+    if (cal && cal.length && d >= cal[0][0] && d < cal[cal.length - 1][0]) {
+      var lo = 0, hi = cal.length - 1;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (cal[m][0] > d) hi = m; else lo = m + 1; }
+      return cal[lo][0];
+    }
+    var t = new Date(d + "T12:00:00Z");
+    do t.setUTCDate(t.getUTCDate() + 1); while (t.getUTCDay() === 0 || t.getUTCDay() === 6);
+    return t.toISOString().slice(0, 10);
+  }
+
   function calcularCarteira() {
     var hoje = HOJE, mesAtual = hoje.slice(0, 7);
     var ops = OPS.filter(function (o) { return o.data; }).map(opHoje)
@@ -1286,8 +1301,9 @@
     var nomesFora = Object.keys(fora).map(function (t) { return rotulo(t, fora[t]); });
     if (!ops.length) return { fora: nomesFora, foraT: Object.keys(fora) };
 
-    // eventos de cada mes: operacoes e datas-ex, em ordem de data. Na mesma
-    // data, a data-ex vem ANTES da compra: quem compra no dia ex nao recebe.
+    // eventos de cada mes: operacoes e proventos, em ordem de data. Na mesma
+    // data, o provento vem DEPOIS da operacao: a data e o ultimo dia com, e
+    // quem compra nele ainda recebe (quem vende nele, nao).
     var eventos = {};
     ops.forEach(function (o) {
       var k = o.data.slice(0, 7);
@@ -1301,16 +1317,19 @@
         // SUBSCRICAO e o preco do direito de subscrever (CEBR3: R$ 56,98 por
         // acao em 2014), nao dinheiro recebido -- somar inventaria retorno.
         // Restituicao de capital ENTRA: e caixa devolvido ao acionista, e a
-        // cotacao cai do mesmo tanto na data-ex; tira-la contaria a queda
-        // como prejuizo.
+        // cotacao cai do mesmo tanto no dia seguinte; tira-la contaria a
+        // queda como prejuizo.
         if (/SUBSCRI/i.test(x[2] || "")) return;
-        var k = x[0].slice(0, 7);
-        // FII (RENDIMENTO/AMORTIZACAO) vem pela DATA-COM: quem compra no dia
-        // ainda recebe, entao entra DEPOIS das operacoes do dia (ord 2). A
-        // amortizacao e capital devolvido e a cota cai do mesmo tanto -- entra
-        // como caixa recebido, igual a restituicao de capital da acao.
-        var com = /RENDIMENTO|AMORTIZA/i.test(x[2] || "");
-        (eventos[k] = eventos[k] || []).push({ d: x[0], ord: com ? 2 : 0, t: t,
+        // o mes e o do pregao SEGUINTE, em que o preco cai: no ultimo dia com
+        // o fechamento ainda carrega o provento (JCP mensal do Itau no ultimo
+        // dia util), e contar os dois no mesmo mes dobraria o provento
+        var k = pregaoSeguinte(x[0]).slice(0, 7);
+        // TODO tipo vem pelo ULTIMO DIA COM (o pipeline confirmou em
+        // 07/12/2026; ate ali a acao era lida como data-ex): entra DEPOIS das
+        // operacoes do dia (ord 2). A amortizacao do FII e capital devolvido
+        // e a cota cai do mesmo tanto -- entra como caixa recebido, igual a
+        // restituicao de capital da acao.
+        (eventos[k] = eventos[k] || []).push({ d: x[0], ord: 2, t: t,
                                                prov: x[1] / fatorAte(t, x[0]) });
       });
     });
@@ -1633,7 +1652,7 @@
     a.push("<b>Como é calculado:</b> retorno ponderado no tempo, mês a mês, a partir do " +
       "fechamento de " + mesExtenso(meses[0]) + ". Aporte e resgate não contam como " +
       "rendimento. " + (CMP.reinvestir
-        ? "Proventos (dividendo, JCP bruto e restituição de capital) entram pela data-ex e são " +
+        ? "Proventos (dividendo, JCP bruto e restituição de capital) entram pela data-com e são " +
           "reinvestidos na própria carteira"
         : "<b>Sem os proventos</b>: só a variação de preço. O Ibovespa e o S&amp;P daqui " +
           "reinvestem os deles, então nesse modo a comparação favorece os índices") +
@@ -2374,7 +2393,7 @@
       "muda só a camada de armazenamento.<br><br>" +
       "<b>Preço médio</b> pela convenção brasileira: a compra entra na média " +
       "ponderada e a venda não mexe nela — realiza resultado e reduz a quantidade. " +
-      "<b>Proventos</b> são os dos últimos 12 meses por data-ex, por classe de ação. " +
+      "<b>Proventos</b> são os dos últimos 12 meses por data-com, por classe de ação. " +
       "<b>Teto médio</b> usa as mesmas premissas do Raio-X (Bazin a 6%, Graham, " +
       "Lynch com crescimento de até 25%, DCF a 12% com perpetuidade de 4% e P/L e P/VP históricos — LPA e " +
       "VPA × múltiplo mediano de 10 anos), porque a carteira não pode dizer " +
