@@ -1198,7 +1198,9 @@
     desenharIfix();
   }
   function cabecalho() {
-    $("cabeca").innerHTML = COLUNAS.map(function (c) {
+    // vacancia so existe em FII de imoveis: nas listas de Fiagro, FI-Infra e
+    // FIP a coluna saia sempre "—" (revisao de 07/12/2026)
+    $("cabeca").innerHTML = COLUNAS.filter(function (c) { return CLASSE === "fii" || c[0] !== "vacancia"; }).map(function (c) {
       return '<th data-col="' + c[0] + '"' + (ordem.col === c[0] ? ' aria-sort="' + (ordem.asc ? "ascending" : "descending") + '"' : "") +
         ">" + c[1] + (ordem.col === c[0] ? (ordem.asc ? " ↑" : " ↓") : "") + "</th>";
     }).join("");
@@ -1235,7 +1237,7 @@
         (x.dy_12m === 0 && !x.rendimento_12m && x.amortizacao_12m > 0
           ? '<td title="distribui como amortização: o DY conta só rendimento">' + num(0, 2, "%") + ' <small class="na">amort.</small></td>'
           : '<td>' + num(x.dy_12m, 2, "%") + '</td>') +
-        '<td>' + num(x.ord.ult) + '</td><td>' + num(x.ord.vacancia, 1, "%") + '</td>' +
+        '<td>' + num(x.ord.ult) + '</td>' + (CLASSE === "fii" ? '<td>' + num(x.ord.vacancia, 1, "%") + '</td>' : '') +
         '<td>' + grande(x.valor_mercado) + '</td><td>' + grande(x.volume) + '</td>' +
         '<td>' + inteiro(x.cotistas) + '</td></tr>';
     }).join("") || '<tr><td colspan="12" class="carregando">Nenhum fundo passa nesses filtros.</td></tr>';
