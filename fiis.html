@@ -818,7 +818,7 @@
         ["CRA", brl(f.composicao.cra, 1) + "%"], ["Outros créditos do agro", brl(f.composicao.credito, 1) + "%"],
         ["Terras agrícolas", brl(f.composicao.terras, 1) + "%"], ["Participações", brl(f.composicao.participacoes, 1) + "%"],
         ["Cotas de fundos", brl(f.composicao.fundos, 1) + "%"], ["Caixa e liquidez", brl(f.composicao.caixa, 1) + "%"]
-      ]) : "") : painel("Imóveis", [
+      ].concat(f.composicao.outros ? [["Outros", brl(f.composicao.outros, 1) + "%"]] : [])) : "") : painel("Imóveis", [
         ["Imóveis", nImo ? brl(nImo, 0) : '<span class="na">nenhum</span>'],
         ["Área total", f.area_total ? brl(f.area_total, 0) + " m²" : num(null)],
         ["Vacância física", f.vacancia_inconsistente ? '<span class="na">não confiável</span>'
@@ -968,7 +968,10 @@
           var p = precoEm(t, x[0]);
           return '<tr><td>' + dataBR(x[0]) + '</td><td>' + (ehAmort(x) ? "Amortização" : "Rendimento") +
             '</td><td>R$ ' + brl(x[1], 2) + '</td><td>' +
-            (p ? "R$ " + brl(p) : num(null)) + '</td><td>' + (p ? brl(x[1] / p * 100, 2) + "%" : num(null)) + '</td></tr>';
+            (p ? "R$ " + brl(p) : num(null)) + '</td><td>' +
+            // amortizacao e devolucao de capital, nao rendimento: sem "yield"
+            // (REIT11 mostrava 14,59% no mes; revisao de 07/12/2026)
+            (ehAmort(x) ? '<span class="na">devolução</span>' : p ? brl(x[1] / p * 100, 2) + "%" : num(null)) + '</td></tr>';
         }).join("") + '</tbody></table></div>';
     }
     $("aba").innerHTML = h;
@@ -1078,6 +1081,16 @@
     var f = BASE.fiis[t];
     var vp = (f.historico || []).filter(function (x) { return x[1] > 0; })
       .map(function (x) { var d = fimDoMes(x[0]); return [d, x[1] / fatorDepois(t, d)]; });
+    // ponto isolado a 1,8x ou mais dos DOIS vizinhos, que concordam entre si:
+    // o informe do mes do desdobramento as vezes ja vem na cota nova (ALZR11
+    // 04/2025) ou ainda na antiga (TEPP11 11/2025: "menor 0,09"), e ha lixo
+    // do informe em papel iliquido (revisao de 07/12/2026)
+    vp = vp.filter(function (x, i) {
+      if (i === 0 || i === vp.length - 1) return true;
+      var a = vp[i - 1][1], b = vp[i + 1][1], r1 = x[1] / a, r2 = x[1] / b;
+      var fora = (r1 >= 1.8 && r2 >= 1.8) || (r1 <= 1 / 1.8 && r2 <= 1 / 1.8);
+      return !(fora && a / b > 0.8 && a / b < 1.25);
+    });
     var pvp = vp.map(function (x) { var p = precoEm(t, x[0]); return p ? [x[0], p / x[1]] : null; })
       .filter(Boolean);
     return (PATRI[t] = { vp: vp, pvp: pvp });

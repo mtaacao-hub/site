@@ -136,6 +136,10 @@
   .abas{display:flex;gap:4px;margin:28px 0 14px;box-shadow:inset 0 -1px 0 var(--line);
     overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .abas::-webkit-scrollbar{display:none}
+  /* a 390 px a aba Documentos fica fora da tela e nada dizia que a faixa
+     rola: a borda direita esmaece (07/12/2026) */
+  @media (max-width:560px){.abas{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);
+    mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:24px}}
   .abas button{white-space:nowrap;flex:none}
   .abas button{background:none;border:0;border-bottom:2px solid transparent;color:var(--ink-3);
     padding:9px 15px;cursor:pointer;font-family:var(--font);font-size:.82rem;font-weight:700;
@@ -644,7 +648,9 @@
           ["Margem EBIT", num(r.margem_ebit_contabil, 1, "%"), "Margem EBIT contábil"],
           ["Margem EBIT recorrente", num(r.margem_ebit, 1, "%"), "Margem EBIT"],
           ["Margem EBITDA recorrente", num(r.margem_ebitda, 1, "%"), "Margem EBITDA"],
-          ["Margem líquida", num(r.margem_liquida, 1, "%")],
+          // banco: o painel mostra "—" de proposito, e o botao de historico
+          // abria uma serie de 16 anos que a ficha diz nao valer (07/12/2026)
+          ["Margem líquida", num(r.margem_liquida, 1, "%"), r.financeira ? "sem-historico" : "Margem líquida"],
           // 60 meses de verdade (12m contra 12m de 5 anos antes), com a janela
           ["Cresc. lucro 5a", num(r.cagr_60m, 1, "%") + (r.cagr_60m_janela
             ? ' <span class="na sob">' + esc(r.cagr_60m_janela.replace("-", "–")) + "</span>" : "")]
@@ -1114,7 +1120,11 @@
     var defs = [];
     var prov = PROV ? proventosHoje(item.ticker, emp) : [];
     if (prov.length) {
-      var hojeISO = new Date().toISOString().slice(0, 10);
+      // o pregao da base, nao o relogio: toISOString e UTC e, depois das 21h,
+      // o "ano de hoje" e o corte de 24 meses andavam um dia (07/12/2026)
+      var agora = new Date();
+      var hojeISO = BASE.pregao || (agora.getFullYear() + "-" + String(agora.getMonth() + 1).padStart(2, "0") +
+        "-" + String(agora.getDate()).padStart(2, "0"));
       var corte24 = (Number(hojeISO.slice(0, 4)) - 2) + hojeISO.slice(4);
       var anoHoje = hojeISO.slice(0, 4);
       // a janela, por pagamento ou somada por ano
