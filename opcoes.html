@@ -115,6 +115,12 @@
 
   .controles{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-top:4px}
   .tab-grade{min-width:1080px}
+  .tab-grade.lado-a-lado{min-width:640px}
+  .tab-grade.lado-a-lado td.itm{background:#FBF8F1}
+  .tab-grade.lado-a-lado td.fino{color:#8C96A6}
+  .tab-grade.lado-a-lado td:first-child{font-weight:400}
+  .tab-grade.lado-a-lado td.strike,.tab-grade.lado-a-lado th.strike{font-weight:700;text-align:center;background:#F3EEE2}
+  .tab-grade.lado-a-lado tr.lados th{text-align:center;color:#8A6D12}
   .tab-grade td .fora{border-bottom:1px dotted var(--vermelho)}
   .graficos2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .graficos2 canvas{height:210px}
@@ -379,7 +385,9 @@
   }
   function desenharAtivo() {
     var t = ATUAL, a = BASE.ativos[t];
+    // BDR com nome = esta na base (CVM ou SEC) e tem ficha na acoes.html
     var link = a.tipo === "acao" ? '<a href="acoes.html?t=' + t + '">Ficha da ação &rarr;</a>'
+             : a.tipo === "bdr" && a.nome ? '<a href="acoes.html?t=' + t + '">Ficha do BDR &rarr;</a>'
              : a.tipo === "fii" ? '<a href="fiis.html?t=' + t + '">Ficha do FII &rarr;</a>' : "";
 
     $("vista-ativo").innerHTML =
@@ -421,7 +429,15 @@
     if (v === null || v === undefined || !isFinite(v)) return '<span class="na">—</span>';
     return (sinal && v > 0 ? "+" : "") + brl(v, casas === undefined ? 2 : casas) + "%";
   }
-  function taxaVE(s, cx) { return s[14] === null || s[14] === undefined ? null : s[14] / (cx.call ? cx.S : s[2]) * 100; }
+  // Na visao de quem VENDE, o VE e pelo FECHAMENTO e sem desconto (conferencia
+  // de 07/12/2026): com o VE teorico da grade (strike descontado, preco pela
+  // paridade) a BOVAV29, put dentro do dinheiro de 2029, mostrava +1,50% de
+  // "ganho com a cotacao parada" onde o vendedor perde 19,7% -- 705 puts assim
+  function veVenda(s, cx) {
+    if (s[5] === null || s[5] === undefined) return null;
+    return s[5] - Math.max(0, cx.call ? cx.S - s[2] : s[2] - cx.S);
+  }
+  function taxaVE(s, cx) { var v = veVenda(s, cx); return v === null ? null : v / (cx.call ? cx.S : s[2]) * 100; }
   function breakEven(s, cx) { return cx.call ? cx.S - s[5] : s[2] - s[5]; }
   var COLS_BASE = [
     ["Código", "", "esq", function (s) { return esc(s[0]); }],
@@ -451,8 +467,8 @@
       ["Prêmio % da cotação", "prêmio ÷ última cotação do ativo", "", function (s) { return brl(s[8], 2) + "%"; }]
     ] },
     venda: { nome: "Para quem vende", cols: [
-      ["VE (R$)", "valor extrínseco: a parte do prêmio que é renda para quem vende (fora do dinheiro, o prêmio inteiro)", "",
-        function (s) { return num(s[14], 2); }],
+      ["VE (R$)", "valor extrínseco pela cotação de fechamento: prêmio menos o que a opção vale se exercida hoje (fora do dinheiro, o prêmio inteiro). Negativo: o prêmio está abaixo do intrínseco", "",
+        function (s, cx) { return num(veVenda(s, cx), 2); }],
       ["Taxa", "valor extrínseco ÷ capital: a cotação na venda coberta da call, o strike na venda da put. É o ganho se a cotação não mudar até o vencimento", "",
         function (s, cx) { return pct(taxaVE(s, cx)); }],
       ["Taxa a.m.", "a taxa levada a 21 pregões, composta", "", function (s, cx) {
@@ -534,7 +550,44 @@
     });
     var escondidos = vencs.length - mostrar.length;
     var S = g.preco, fora = 0;
-    var COLS = COLS_BASE.concat(VISOES[VIS].cols), NCOL = COLS.length;
+    // LADO A LADO (ideia da revisao do trader, 30/11/2026; feito em 07/12):
+    // uma linha por strike, call a esquerda e put a direita, como a grade das
+    // corretoras. So ultimo, negocios, IV e delta de cada lado
+    var LADO_A_LADO = LADO === "grade";
+    var COLS = COLS_BASE.concat(VISOES[VIS].cols), NCOL = LADO_A_LADO ? 9 : COLS.length;
+    function gradeDoVenc(v) {
+      var porK = {}, h = "";
+      g.series.forEach(function (s) {
+        if (s[3] !== v.venc) return;
+        (porK[s[2]] || (porK[s[2]] = { k: s[2] }))[s[1]] = s;
+      });
+      var ks = Object.keys(porK).map(function (x) { return porK[x]; }).sort(function (a, b) { return a.k - b.k; });
+      function noDelta(s) { return s && s[10] !== null && s[10] !== undefined && Math.abs(s[10]) >= 0.10 && Math.abs(s[10]) <= 0.90; }
+      var linhas = ks.filter(function (x) {
+        if (FAIXA === "delta") return noDelta(x.C) || noDelta(x.P);
+        return FAIXA === "todas" || Math.abs(x.k / S - 1) <= 0.15;
+      });
+      ks.forEach(function (x) { if (linhas.indexOf(x) < 0) fora += (x.C ? 1 : 0) + (x.P ? 1 : 0); });
+      function lado(s, call) {
+        if (!s) return [1, 2, 3, 4].map(function () { return '<td><span class="na">—</span></td>'; });
+        var itm = call ? s[2] < S : s[2] > S, fino = s[6] <= 1 || s[5] <= 0.03;
+        var cls = [itm ? "itm" : "", fino ? "fino" : ""].join(" ").trim();
+        var td = function (x) { return "<td" + (cls ? ' class="' + cls + '"' : "") + ">" + x + "</td>"; };
+        var iv = num(s[9], 1, "%");
+        if (s[23] && s[9] !== null) iv = '<span class="emp">' + iv + "</span>";
+        return [td('<span title="' + esc(s[0]) + (fino ? " · IV pouco confiável" : "") + '">' + brl(s[5]) + "</span>"),
+                td(inteiro(s[6])), td(iv), td(num(s[10], 2))];
+      }
+      var marcou = false;
+      linhas.forEach(function (x) {
+        if (!marcou && x.k >= S) { h += '<tr class="objeto"><td colspan="9">' + t + " a R$ " + brl(S) + "</td></tr>"; marcou = true; }
+        var c = lado(x.C, true), p = lado(x.P, false);
+        h += "<tr>" + c.join("") + '<td class="strike">' + brl(x.k) + "</td>" + p.reverse().join("") + "</tr>";
+      });
+      if (!marcou && linhas.length) h += '<tr class="objeto"><td colspan="9">' + t + " a R$ " + brl(S) + "</td></tr>";
+      if (!linhas.length) h += '<tr><td colspan="9" class="carregando">Nenhuma série neste filtro.</td></tr>';
+      return h;
+    }
     function linhaSerie(s) {
       var call = s[1] === "C", itm = call ? s[2] < S : s[2] > S;
       // serie fina (1 negocio, ou premio ate 3 centavos): um centavo muda a IV
@@ -562,6 +615,7 @@
         '<span class="vinfo">' + (v.du ? v.du + " pregões" : "vence hoje") + " · IV no dinheiro " + (x ? brl(x[2], 1) + "%" : "—") +
         " · " + v.n + " séries · " + inteiro(v.neg) + " negócios</span></td></tr>";
       if (!aberto) return;
+      if (LADO_A_LADO) { corpo += gradeDoVenc(v); return; }
       var doVenc = g.series.filter(function (s) { return s[3] === v.venc && (LADO === "ambas" || s[1] === LADO); });
       var linhas = doVenc.filter(function (s) {
         if (FAIXA === "delta") return s[10] !== null && s[10] !== undefined && Math.abs(s[10]) >= 0.10 && Math.abs(s[10]) <= 0.90;
@@ -579,21 +633,26 @@
     });
 
     $("grade").innerHTML =
-      '<div class="controles"><div class="chips" id="ch-lado">' + [["ambas", "Calls e puts"], ["C", "Calls"], ["P", "Puts"]].map(function (l) {
+      '<div class="controles"><div class="chips" id="ch-lado">' + [["ambas", "Calls e puts"], ["C", "Calls"], ["P", "Puts"], ["grade", "Lado a lado"]].map(function (l) {
           return '<button data-lado="' + l[0] + '" aria-pressed="' + (LADO === l[0]) + '">' + l[1] + "</button>";
         }).join("") + '</div><div class="chips" id="ch-faixa">' +
         [["perto", "Strike a até 15% do preço"], ["delta", "Delta de 0,10 a 0,90"], ["todas", "Todos os strikes"]].map(function (l) {
           return '<button data-faixa="' + l[0] + '" aria-pressed="' + (FAIXA === l[0]) + '">' + l[1] + "</button>";
         }).join("") + '</div><div class="chips" id="ch-venc"><button data-acao="abrir">Abrir todos</button>' +
         '<button data-acao="fechar">Fechar todos</button></div></div>' +
-      '<div class="controles"><div class="chips" id="ch-vis">' + Object.keys(VISOES).map(function (k) {
+      (LADO_A_LADO ? "" : '<div class="controles"><div class="chips" id="ch-vis">' + Object.keys(VISOES).map(function (k) {
           return '<button data-vis="' + k + '" aria-pressed="' + (VIS === k) + '">' + VISOES[k].nome + "</button>";
         }).join("") + "</div>" +
-        "</div>" +
+        "</div>") +
       '<p class="sub">Clique num vencimento para abrir ou fechar as séries dele; dá para deixar vários abertos.</p>' +
-      '<div class="lista"><table class="tab-grade"><thead><tr>' + COLS.map(function (c) {
+      '<div class="lista"><table class="tab-grade' + (LADO_A_LADO ? " lado-a-lado" : "") + '"><thead>' + (LADO_A_LADO
+        ? '<tr class="lados"><th colspan="4">Calls</th><th></th><th colspan="4">Puts</th></tr><tr>' +
+          ["Último", "Negócios", "IV", "Delta", "Strike", "Delta", "IV", "Negócios", "Último"].map(function (c, i) {
+            return "<th" + (i === 4 ? ' class="strike"' : "") + ">" + c + "</th>";
+          }).join("")
+        : "<tr>" + COLS.map(function (c) {
           return "<th" + (c[2] ? ' class="' + c[2] + '"' : "") + (c[1] ? ' title="' + esc(c[1]) + '"' : "") + ">" + c[0] + "</th>";
-        }).join("") +
+        }).join("")) +
         "</tr></thead><tbody>" + corpo + "</tbody></table></div>" +
       (escondidos ? '<button class="mais" id="todos-venc">Mostrar mais ' + escondidos + " vencimentos com poucos negócios</button>"
                   : TODOS_VENC ? '<button class="mais" id="todos-venc">Esconder os pouco negociados</button>' : "") +

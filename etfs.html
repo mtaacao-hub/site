@@ -619,9 +619,9 @@
           { k: "pct_cdi_12m", nome: "% do CDI em 12 meses", unid: "%" }] },
         { nome: "Carteira do índice", nota: "Só os ETFs de ações que seguem um índice da B3 com carteira publicada.",
           campos: [
-          { k: "p_l", nome: "P/L", unid: "×" }, { k: "p_vp", nome: "P/VP", unid: "×" },
+          { k: "p_l", positivo: true, nome: "P/L", unid: "×" }, { k: "p_vp", positivo: true, nome: "P/VP", unid: "×" },
           { k: "dy", nome: "DY das ações", unid: "%" }, { k: "roe", nome: "ROE", unid: "%" },
-          { k: "ev_ebit", nome: "EV/EBIT", unid: "×" }] },
+          { k: "ev_ebit", positivo: true, nome: "EV/EBIT", unid: "×" }] },
         { nome: "Rendimento do ETF", nota: "O que o próprio ETF distribuiu nos últimos 12 meses, pela B3. Quem não distribui fica fora.",
           campos: [{ k: "dy_etf", nome: "Rendimento 12m", unid: "%" }] },
         { nome: "Tamanho e risco", campos: [

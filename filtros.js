@@ -15,7 +15,9 @@
  *   F.lerUrl()         repoe o estado a partir do endereco (voltar do navegador)
  *
  * Campo com filtro e sem valor no papel (P/L de quem teve prejuizo, banco sem
- * EV/EBIT) NAO passa: "P/L menor que 7" nao inclui quem nao tem P/L.
+ * EV/EBIT) NAO passa: "P/L menor que 7" nao inclui quem nao tem P/L. Com
+ * `positivo: true` (multiplos de preco) tambem nao passa quem tem o multiplo
+ * negativo (prejuizo, patrimonio negativo).
  * `mult` divide o valor antes de comparar (valor de mercado em R$ bi: 1e9).
  */
 (function () {
@@ -98,6 +100,10 @@
         if (lo === undefined && hi === undefined) continue;
         var v = o[c.k];
         if (v === null || v === undefined || !isFinite(v)) return false;
+        // multiplo de preco com prejuizo ou patrimonio negativo (P/L -9) nao e
+        // "barato": "P/L ate 7" deixava passar 5 papeis com prejuizo
+        // (conferencia de 07/12/2026). Campo marcado `positivo` recusa v <= 0
+        if (c.positivo && v <= 0) return false;
         v = v / (c.mult || 1);
         if (lo !== undefined && v < lo) return false;
         if (hi !== undefined && v > hi) return false;

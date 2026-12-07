@@ -1147,7 +1147,7 @@
       el: $("filtros-num"),
       grupos: [
         { nome: "Valuation", campos: [
-          { k: "p_vp", nome: "P/VP", unid: "×" }, { k: "dy_12m", nome: "DY 12 meses", unid: "%" },
+          { k: "p_vp", positivo: true, nome: "P/VP", unid: "×" }, { k: "dy_12m", nome: "DY 12 meses", unid: "%" },
           { k: "yield_ult", nome: "Yield do último rend.", unid: "%" }] },
         { nome: "Tamanho e liquidez", campos: [
           { k: "valor_mercado", nome: "Valor de mercado", unid: "mi", mult: 1e6 },
@@ -1457,14 +1457,11 @@
       "<b>" + LISTA.filter(function (x) { return !x.classe; }).length + " fundos imobiliários</b> com cotação na B3 e informe na CVM. " +
       "Patrimônio, cotas, cotistas, composição e segmento do <b>Informe Mensal</b> da CVM; imóveis, " +
       "vacância e inquilinos do <b>Informe Trimestral</b>; cotação do pregão da B3; rendimentos por cota " +
-      "do histórico do Fundamentus. " +
-      (cf.p_vp ? "Conferido contra o Fundamentus na mesma cotação: P/VP bate em <b>" + brl(cf.p_vp.acerto_pct, 1) +
-        "%</b> dos fundos" + (cf.dy_12m ? ", DY de 12 meses em <b>" + brl(cf.dy_12m.acerto_pct, 1) + "%</b>" : "") +
-        (cf.vacancia ? ", vacância em <b>" + brl(cf.vacancia.acerto_pct, 1) + "%</b>" : "") + ". " : "") +
+      "dos avisos de rendimento divulgados pelos fundos (os mais recentes direto da B3). " +
       "<br><br><b>Tipo</b> é nosso, pela composição do informe mensal (a CVM só dá o segmento). " +
-      "<b>Segmento</b> do tijolo: o do Investidor10 quando ele dá um segmento específico; senão o da CVM; " +
-      "senão deduzido dos nomes dos imóveis quando 60% ou mais da receita está num segmento só. A CVM põe quase " +
-      "todo tijolo em “Multicategoria”, e no que ela é específica bate com o Investidor10 em 91% dos fundos. " +
+      "<b>Segmento</b> do tijolo: o específico de fontes de mercado quando há um; senão o da CVM; " +
+      "senão deduzido dos nomes dos imóveis quando 60% ou mais da receita está num segmento só (a CVM põe quase " +
+      "todo tijolo em “Multicategoria”). " +
       "No fundo de papel e no de fundos, o segmento é o que eles carregam. " +
       "<b>Vacância física</b> é a média dos imóveis pela área, como declarada à CVM. " +
       "<b>DY</b> é a soma dos rendimentos com data-com nos últimos 12 meses sobre a cotação de hoje. " +

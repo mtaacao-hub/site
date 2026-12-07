@@ -528,7 +528,7 @@
     if (r.fonte_rad) avisos.push('<span class="tag">balanço lido direto do RAD da CVM</span>');
     if (r.provisorio) avisos.push('<span class="tag alerta">número provisório</span>');
     if (r.divulgou_ate) avisos.push('<span class="tag alerta">já divulgou ' + dataBR(r.divulgou_ate) + ', CVM ainda não publicou</span>');
-    if (r.divulgacao_prevista) avisos.push('<span class="tag">divulga em ' + dataBR(r.divulgacao_prevista) + '</span>');
+    if (r.divulgacao_prevista && (!BASE.pregao || r.divulgacao_prevista >= BASE.pregao)) avisos.push('<span class="tag">divulga em ' + dataBR(r.divulgacao_prevista) + '</span>');
     if (r.roic_incerto) avisos.push('<span class="tag alerta">ROIC pouco confiável nesta empresa</span>');
     if (m.em_recuperacao) avisos.push('<span class="tag alerta">empresa em recuperação ' + m.em_recuperacao + '</span>');
     // acoes_por_unit = quantas acoes (ON-equivalentes) o papel vale: numa unit
@@ -625,12 +625,14 @@
       '<div id="aba-ind"><div class="paineis">' +
         '<div class="painel"><h3>Preço sobre…</h3><dl>' + dl([
           ["P/L", num(m.p_l)], ["P/VP", num(m.p_vp)], ["PSR", num(m.psr)],
-          ["P/EBIT", num(m.p_ebit_contabil), "P/EBIT contábil"],
-          ["P/EBIT recorrente", num(m.p_ebit), "P/EBIT"],
+          // banco nao tem EBIT no sentido de empresa (a regra do resto da ficha):
+          // a BBAS3 saia com P/EBIT 24,29 e "EBIT 68.706 mi" (07/12/2026)
+          r.financeira ? null : ["P/EBIT", num(m.p_ebit_contabil), "P/EBIT contábil"],
+          r.financeira ? null : ["P/EBIT recorrente", num(m.p_ebit), "P/EBIT"],
           ["P/Ativo", num(m.p_ativo)],
           ["EV/EBIT", num(m.ev_ebit_contabil), "EV/EBIT contábil"],
           ["EV/EBIT recorrente", num(m.ev_ebit), "EV/EBIT"],
-          ["EV/EBITDA", num(m.ev_ebitda), "EV/EBITDA"],
+          ["EV/EBITDA recorrente", num(m.ev_ebitda), "EV/EBITDA"],
           ["Dividend yield", num(m.dy, 2, "%")],
           ["Payout", num(m.payout, 1, "%")]
         ]) + "</dl></div>" +
@@ -641,7 +643,7 @@
           ["Margem bruta", num(r.margem_bruta, 1, "%")],
           ["Margem EBIT", num(r.margem_ebit_contabil, 1, "%"), "Margem EBIT contábil"],
           ["Margem EBIT recorrente", num(r.margem_ebit, 1, "%"), "Margem EBIT"],
-          ["Margem EBITDA", num(r.margem_ebitda, 1, "%"), "Margem EBITDA"],
+          ["Margem EBITDA recorrente", num(r.margem_ebitda, 1, "%"), "Margem EBITDA"],
           ["Margem líquida", num(r.margem_liquida, 1, "%")],
           // 60 meses de verdade (12m contra 12m de 5 anos antes), com a janela
           ["Cresc. lucro 5a", num(r.cagr_60m, 1, "%") + (r.cagr_60m_janela
@@ -667,7 +669,11 @@
         ]) + "</dl></div>" +
         '<div class="painel"><h3>Resultado (12 meses)</h3><dl>' + dl([
           [r.financeira ? "Receita de intermediação" : "Receita", mi(r.receita_ttm)],
-          ["EBIT", mi(r.ebit_ttm)],
+          // sem sufixo na tela = contabil, como Margem EBIT, P/EBIT e EV/EBIT ao
+          // lado; o ebit_ttm do JSON e o recorrente (VALE3 mostrava 65.575 mi
+          // ao lado de margem EBIT 11,7%; BHIA3 com o sinal trocado)
+          r.financeira ? null : ["EBIT", mi(r.ebit_contabil_ttm)],
+          r.financeira ? null : ["EBIT recorrente", mi(r.ebit_ttm)],
           ["Lucro", mi(r.lucro_ttm)],
           // A Magic Formula (ranking de Greenblatt) saiu daqui em 18/11/2026: nao e
           // preco justo, e uma lista ordenada de compra -- o que o CLAUDE.md
@@ -1367,6 +1373,18 @@
   function abrirHist(ticker, chave) {
     var pontos = (SERIES[ticker] || {})[chave];
     if (!pontos || pontos.length < 2) return;
+    // o ponto "Atual" da serie e gravado na semanal, com o preco daquele dia;
+    // os multiplos de preco do painel andam todo pregao. Fica o do painel,
+    // senao o historico dizia P/L 8,68 ao lado do 7,97 (BBAS3, 07/12/2026)
+    var DO_PAINEL = { "P/L": "p_l", "P/VP": "p_vp", "PSR": "psr", "Dividend yield": "dy", "P/Ativo": "p_ativo",
+      "P/EBIT": "p_ebit", "P/EBIT contábil": "p_ebit_contabil", "EV/EBIT": "ev_ebit", "EV/EBIT contábil": "ev_ebit_contabil" };
+    var mHoje = ATUAL && ATUAL.ticker === ticker ? ATUAL.mercado : null;
+    if (mHoje && DO_PAINEL[chave] && pontos[pontos.length - 1][0] === "Atual") {
+      var vHoje = mHoje[DO_PAINEL[chave]];
+      pontos = pontos.slice(0, -1);
+      if (vHoje !== null && vHoje !== undefined && isFinite(vHoje)) pontos.push(["Atual", vHoje]);
+      if (pontos.length < 2) return;
+    }
     var vals = pontos.map(function (p) { return p[1]; });
     var media = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
     var atual = pontos[pontos.length - 1];
@@ -1434,9 +1452,9 @@
   function grupoFiltros() {
     return [
       { nome: "Valuation", campos: [
-        { k: "p_l", nome: "P/L", unid: "×" }, { k: "p_vp", nome: "P/VP", unid: "×" },
-        { k: "psr", nome: "PSR", unid: "×" }, { k: "ev_ebit", nome: "EV/EBIT", unid: "×" },
-        { k: "ev_ebitda", nome: "EV/EBITDA", unid: "×" }, { k: "dy", nome: "Dividend yield", unid: "%" },
+        { k: "p_l", positivo: true, nome: "P/L", unid: "×" }, { k: "p_vp", positivo: true, nome: "P/VP", unid: "×" },
+        { k: "psr", positivo: true, nome: "PSR", unid: "×" }, { k: "ev_ebit", positivo: true, nome: "EV/EBIT", unid: "×" },
+        { k: "ev_ebitda", positivo: true, nome: "EV/EBITDA", unid: "×" }, { k: "dy", nome: "Dividend yield", unid: "%" },
         { k: "payout", nome: "Payout", unid: "%" }] },
       { nome: "Rentabilidade", campos: [
         { k: "roe", nome: "ROE", unid: "%" }, { k: "roic", nome: "ROIC", unid: "%" },
