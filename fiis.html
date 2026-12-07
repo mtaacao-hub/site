@@ -1207,6 +1207,11 @@
   }
   function render() {
     if (!FILTROS) return;
+    // "Imoveis e custo" so faz sentido em FII de imoveis (07/12/2026)
+    Array.prototype.forEach.call(document.querySelectorAll("#filtros-num .flt-g"), function (g) {
+      var h = g.querySelector("h4");
+      if (h && h.textContent === "Imóveis e custo") g.hidden = CLASSE !== "fii";
+    });
     var q = $("busca").value.trim().toUpperCase();
     var linhas = LISTA.filter(function (x) {
       if ((x.classe || "fii") !== CLASSE) return false;
