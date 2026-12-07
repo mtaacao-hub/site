@@ -447,7 +447,10 @@
   function serieHoje(t) {
     if (AJ[t]) return AJ[t];
     var ev = (BASE.etfs[t] || {}).eventos || [];
-    AJ[t] = (HIST[t] || []).map(function (p) {
+    // a serie comeca no hist_desde do pipeline: ticker reaproveitado (FIXX11
+    // de outro fundo em 2013-2019) fica fora do grafico (07/12/2026)
+    var desde = (BASE.etfs[t] || {}).hist_desde || "";
+    AJ[t] = (HIST[t] || []).filter(function (p) { return p[0] >= desde; }).map(function (p) {
       var f = 1;
       ev.forEach(function (e) { if (p[0] <= e[0] && e[1]) f *= e[1]; });
       return [p[0], p[1] / f];
