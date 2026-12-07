@@ -158,7 +158,8 @@
       '<span class="chip">exercícios <b>'+d.anos.join("–")+'</b></span>'+
       '<span class="chip">pregão <b>'+(d.pregao||"—")+'</b></span>'+
       '<span class="chip">balanço mais recente <b>'+(d.balanco_corrente||"—")+'</b></span>'+
-      '<span class="chip">atualizado <b>'+(d.gerado_em||"").slice(0,10)+'</b></span>';
+      // gerado_em so a semanal grava: o rotulo diz o que e (07/12/2026)
+      '<span class="chip">balanços lidos em <b>'+(d.gerado_em||"").slice(0,10)+'</b></span>';
     document.getElementById("nota").innerHTML =
       '<b>Como o LPA de 12 meses é calculado:</b> lucro atribuível aos controladores do acumulado do ano '+
       '+ exercício fechado anterior − acumulado equivalente do ano anterior, dividido pelas ações em '+

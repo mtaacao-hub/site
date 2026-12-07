@@ -1546,7 +1546,10 @@
         esc(x.ticker) + "</a>" + (x.mercado.bdr ? ' <small class="na" title="BDR: recibo de ação de empresa estrangeira' + (x.sec ? ', com balanço da SEC (EUA)' : ' que manda balanço à CVM') + '">BDR</small>' : "") +
         "</td><td>" + esc(x.nome) + '</td><td title="' + esc(x.setor || "") + '">' +
         esc(x.subsetor || "—") + "</td>" +
-        "<td>" + num(x.mercado.preco) + "</td><td>" + num(o.p_l) + "</td>" +
+        "<td>" + num(x.mercado.preco) + "</td><td>" + num(o.p_l) +
+          (x.defas && o.p_l !== null && o.p_l !== undefined ? '<sup class="na" title="balanço defasado: ' +
+            (x.resumo.ttm_do_exercicio ? "só o exercício fechado (a empresa não manda o trimestre estruturado)" : "o último trimestre ainda não saiu na SEC") +
+            '">*</sup>' : "") + "</td>" +
         "<td>" + num(o.p_vp) + "</td><td>" + num(o.ev_ebit) + "</td><td>" + num(o.dy, 1, "%") + "</td>" +
         "<td>" + num(o.roe, 1, "%") + "</td><td>" + num(o.roic, 1, "%") + "</td>" +
         "<td>" + num(o.margem_liq, 1, "%") + "</td><td>" + num(o.div_pl) + "</td>" +
@@ -1590,6 +1593,11 @@
         };
         LISTA.push({
           ticker: t, cnpj: cnpj, nome: e.nome, sec: e.fonte === "sec",
+          // BDR da SEC com balanco velho: so o anual (Nu e XP mandam o
+          // trimestre em 6-K, sem XBRL) ou mais de 120 dias antes do pregao
+          // (NVIDIA com o 10-Q atrasado); a ficha avisava, a lista nao
+          defas: e.fonte === "sec" && !!e.balanco && (e.balanco.anual_apenas ||
+            (BASE.pregao && e.balanco.ate && (new Date(BASE.pregao) - new Date(e.balanco.ate)) / 864e5 > 120)),
           setor: e.setor_b3 || e.setor, subsetor: e.subsetor,
           resumo: r, mercado: m, ord: ord
         });
