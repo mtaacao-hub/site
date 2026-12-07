@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-07T06:31:01",
+ "gerado_em": "2026-12-07T07:25:41",
  "metodo": {
   "pl": "soma do valor de mercado / soma do lucro do controlador",
   "pl_mediana": "mediana dos P/L positivos, empresa a empresa",
@@ -1514,32 +1514,32 @@
    "lucro": 442718872915.0,
    "semanal": {
     "pl": {
-     "fechamento": 11.37,
+     "fechamento": 10.89,
      "min": 10.67,
      "min_data": "2026-11-19",
      "max": 14.12,
      "max_data": "2026-02-20",
-     "media": 12.29,
+     "media": 12.28,
      "mediana": 12.11,
      "semanas": 49
     },
     "pl_lucrativas": {
-     "fechamento": 9.37,
+     "fechamento": 8.99,
      "min": 8.8,
      "min_data": "2026-11-19",
      "max": 12.02,
      "max_data": "2026-02-20",
-     "media": 10.29,
+     "media": 10.28,
      "mediana": 10.04,
      "semanas": 49
     },
     "pl_mediana": {
-     "fechamento": 8.68,
+     "fechamento": 8.11,
      "min": 7.81,
      "min_data": "2026-11-19",
      "max": 10.82,
      "max_data": "2026-02-20",
-     "media": 9.46,
+     "media": 9.45,
      "mediana": 9.3,
      "semanas": 49
     }
@@ -1556,32 +1556,32 @@
    "pl_ponderado_indice": 9.86,
    "semanal": {
     "pl": {
-     "fechamento": 9.96,
+     "fechamento": 9.53,
      "min": 9.38,
      "min_data": "2026-11-19",
      "max": 13.01,
      "max_data": "2026-02-20",
-     "media": 11.01,
+     "media": 11.0,
      "mediana": 10.72,
      "semanas": 49
     },
     "pl_lucrativas": {
-     "fechamento": 9.52,
+     "fechamento": 9.12,
      "min": 8.98,
      "min_data": "2026-11-19",
      "max": 12.28,
      "max_data": "2026-02-20",
-     "media": 10.46,
+     "media": 10.45,
      "mediana": 10.24,
      "semanas": 49
     },
     "pl_mediana": {
-     "fechamento": 10.12,
+     "fechamento": 9.28,
      "min": 8.92,
      "min_data": "2026-10-30",
      "max": 14.39,
      "max_data": "2026-02-20",
-     "media": 11.92,
+     "media": 11.91,
      "mediana": 12.13,
      "semanas": 49
     }
@@ -7807,10 +7807,10 @@
     286
    ],
    [
-    "2026-11-30",
-    11.37,
-    9.37,
-    8.68,
+    "2026-12-04",
+    10.89,
+    8.99,
+    8.11,
     286
    ]
   ],
@@ -14025,10 +14025,10 @@
     74
    ],
    [
-    "2026-11-30",
-    9.96,
-    9.52,
-    10.12,
+    "2026-12-04",
+    9.53,
+    9.12,
+    9.28,
     74
    ]
   ]
@@ -18469,9 +18469,9 @@
     13462
    ],
    [
-    "2026-11-30",
-    37.4,
-    5032,
+    "2026-12-04",
+    35.8,
+    4822,
     13462
    ]
   ],
