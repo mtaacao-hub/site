@@ -662,7 +662,7 @@
         }
       });
       if (kv[0] === "i") INDICES.forEach(function (s) { EST.on[s.k] = v.split(",").indexOf(s.k) >= 0; });
-      if (kv[0] === "x" && isFinite(parseFloat(v))) EST.x = Math.max(0, Math.min(8, parseFloat(v)));
+      if (kv[0] === "x" && isFinite(parseFloat(v))) EST.x = Math.max(0, Math.min(10, Math.round(parseFloat(v))));
       if (kv[0] === "p" && /^(tudo|6|12|36|60|120|perso)$/.test(v)) EST.periodo = v;
       if ((kv[0] === "de" || kv[0] === "ate") && /^\d{4}-\d{2}-\d{2}$/.test(v)) EST[kv[0]] = v;
       if (kv[0] === "r") EST.reinvestir = v !== "0";
@@ -762,8 +762,7 @@
         // lista, nao input numerico: no celular o numerico nao tem setas e,
         // dentro do <label>, o toque marcava a caixa em vez de abrir o teclado
         var xs = [];
-        for (var x = 0; x <= 8; x += 0.5) xs.push(x);
-        if (xs.indexOf(EST.x) < 0) { xs.push(EST.x); xs.sort(function (a, b) { return a - b; }); }
+        for (var x = 0; x <= 10; x++) xs.push(x);
         return '<span class="ipca-x">' + cb + '<select id="c-x" aria-label="Juro real acima do IPCA, % ao ano">' +
           xs.map(function (x) {
             return '<option value="' + x + '"' + (x === EST.x ? " selected" : "") + ">" + brl(x, x % 1 ? 1 : 0) + "</option>";
@@ -818,7 +817,7 @@
     });
     $("c-x").addEventListener("change", function (ev) {
       var v = parseFloat(ev.target.value);
-      EST.x = isFinite(v) ? Math.max(0, Math.min(8, v)) : 6;
+      EST.x = isFinite(v) ? Math.max(0, Math.min(10, Math.round(v))) : 6;
       gravarEndereco(); desenhar();
     });
   }
