@@ -241,7 +241,7 @@
         B.fundosLista = r[0].fundos.map(function (x) {
           var o = {};
           c.forEach(function (nome, i) { o[nome] = x[i]; });
-          o.busca = semAcento(o.nome).toLowerCase();
+          o.busca = semAcento(o.nome).toLowerCase() + (o.tipo === "prev" ? " previdencia prev" : "");
           idx[o.chave] = o;
           return o;
         });
@@ -501,6 +501,8 @@
     if (t.length < 2) return out;
     var palavras = t.split(/\s+/);
     var dig = txt.replace(/\D/g, ""), soDig = dig.length >= 4 && /^[\d.\/\-\s]+$/.test(txt);
+    // CNPJ com zero a mais na frente (o Mais Retorno escreve 004.253.202/0001-04)
+    while (dig.length > 14 && dig[0] === "0") dig = dig.slice(1);
     // tickers: comeco do codigo, depois nome
     if (!soDig) {
       var T = t.toUpperCase().replace(/\s/g, ""), acoes = [];

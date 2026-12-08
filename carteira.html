@@ -357,7 +357,7 @@
         FUNDOS.lista = r[0].fundos.map(function (x) {
           var o = {};
           c.forEach(function (nome, i) { o[nome] = x[i]; });
-          o.busca = semAcento(o.nome).toLowerCase();
+          o.busca = semAcento(o.nome).toLowerCase() + (o.tipo === "prev" ? " previdencia prev" : "");
           idx[o.chave] = o;
           return o;
         });
@@ -2056,6 +2056,8 @@
   function buscarFundos(txt) {
     if (!FUNDOS.lista) return [];
     var dig = txt.replace(/\D/g, ""), out = [];
+    // CNPJ com zero a mais na frente (o Mais Retorno escreve 004.253.202/0001-04)
+    while (dig.length > 14 && dig[0] === "0") dig = dig.slice(1);
     var soDig = dig.length >= 4 && /^[\d.\/\-\s]+$/.test(txt);
     var palavras = semAcento(txt).toLowerCase().split(/\s+/).filter(Boolean);
     if (!palavras.length) return out;
@@ -2120,7 +2122,7 @@
   function fundoEscolhido(bruto) {
     var k = $("f-ticker").dataset.chave;
     if (k && fundoDe(k)) return k;
-    var dig = bruto.replace(/\D/g, "");
+    var dig = bruto.replace(/\D/g, "").replace(/^0+(?=\d{14}$)/, "");
     if (dig.length === 14 && fundoDe(dig)) return dig;
     var r = buscarFundos(bruto);
     return r.length === 1 ? r[0].chave : null;
