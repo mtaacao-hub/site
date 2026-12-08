@@ -79,8 +79,9 @@
   .controles label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;
     color:var(--ink-2);font-weight:600}
   .controles .ipca-x{display:inline-flex;align-items:center;gap:4px;color:var(--ink-2);font-weight:600}
-  .controles select{padding:5px 8px;border-radius:6px;border:1px solid var(--line-forte);
+  .controles select,.controles input[type=date]{padding:5px 8px;border-radius:6px;border:1px solid var(--line-forte);
     font-family:var(--font);font-size:.8rem;background:var(--card);color:var(--ink)}
+  .controles .datas{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:600}
   .grafico{position:relative}
   svg.g{display:block;width:100%;overflow:visible}
   svg.g text{font-family:var(--font);font-size:11px;fill:var(--ink-3)}
@@ -144,12 +145,17 @@
     catch (e) { return new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); }
   })(), MES_ATUAL = HOJE.slice(0, 7);
   var MAX_ATIVOS = 4;
+  // a janela desenhada por ultimo: o personalizado parte dela, e a oscilacao
+  // tira o ultimo mes quando a janela acaba no meio dele
+  var JANELA = { ini: null, fim: null, comum: null }, FIM_PARCIAL = false;
 
   // ---------- estado ----------
   // ativo = { tipo: "A" (acao, FII, ETF: o que tem ticker) | "TD" | "FI", id }
   // O estado vai no endereco (#...), para a comparacao poder ser guardada e
   // mandada adiante. Nada vai para armazenamento local.
-  var EST = { ativos: [], slots: {}, periodo: "tudo", reinvestir: true, x: 6,
+  // periodo: "tudo" (desde o inicio da janela em comum), meses ("6", "12",
+  // "36", "60", "120") ou "perso", com as datas `de` e `ate` (AAAA-MM-DD)
+  var EST = { ativos: [], slots: {}, periodo: "tudo", de: null, ate: null, reinvestir: true, x: 6,
               on: { cdi: true, ipca: true, ibov: false, sp500_brl: false, sp500: false } };
   var INDICES = [
     { k: "cdi", nome: "CDI" }, { k: "ipca", nome: "IPCA+" }, { k: "ibov", nome: "Ibovespa" },
@@ -633,6 +639,10 @@
       return encodeURIComponent(chaveAtivo(a)); }).join(","));
     p.push("i=" + INDICES.filter(function (s) { return EST.on[s.k]; }).map(function (s) { return s.k; }).join(","));
     p.push("x=" + EST.x, "p=" + EST.periodo, "r=" + (EST.reinvestir ? 1 : 0));
+    if (EST.periodo === "perso") {
+      if (EST.de) p.push("de=" + EST.de);
+      if (EST.ate) p.push("ate=" + EST.ate);
+    }
     try { history.replaceState(null, "", "#" + p.join("&")); } catch (e) {}
   }
   function lerEndereco() {
@@ -653,7 +663,8 @@
       });
       if (kv[0] === "i") INDICES.forEach(function (s) { EST.on[s.k] = v.split(",").indexOf(s.k) >= 0; });
       if (kv[0] === "x" && isFinite(parseFloat(v))) EST.x = Math.max(0, Math.min(8, parseFloat(v)));
-      if (kv[0] === "p" && /^(tudo|12|36|60|120)$/.test(v)) EST.periodo = v;
+      if (kv[0] === "p" && /^(tudo|6|12|36|60|120|perso)$/.test(v)) EST.periodo = v;
+      if ((kv[0] === "de" || kv[0] === "ate") && /^\d{4}-\d{2}-\d{2}$/.test(v)) EST[kv[0]] = v;
       if (kv[0] === "r") EST.reinvestir = v !== "0";
     });
     return true;
@@ -705,7 +716,13 @@
       for (var i = 1; i < s.n.length; i++)
         if (diasEntre(s.n[i - 1][0], s.n[i][0]) > 120 && s.n[i][0] > ini) ini = s.n[i][0];
     });
-    var n = { "12": 12, "36": 36, "60": 60, "120": 120 }[EST.periodo];
+    var n = { "6": 6, "12": 12, "36": 36, "60": 60, "120": 120 }[EST.periodo];
+    var perso = EST.periodo === "perso", inicioComum = ini;
+    if (perso && EST.de) {
+      // o fechamento do dia escolhido (ou o ultimo pregao antes dele)
+      var antesDe = grade.filter(function (d) { return d <= EST.de; }).pop();
+      if (antesDe && antesDe > ini) ini = antesDe;
+    }
     if (n) {
       var alvo = new Date(HOJE + "T12:00:00Z");
       alvo.setUTCMonth(alvo.getUTCMonth() - n);
@@ -713,20 +730,28 @@
       var antes = grade.filter(function (d) { return d <= alvo; }).pop();
       if (antes && antes > ini) ini = antes;
     }
-    var W = grade.filter(function (d) { return d >= ini; });
+    var W = grade.filter(function (d) { return d >= ini && (!perso || !EST.ate || d <= EST.ate); });
     var V = {};
     todos.forEach(function (s) { V[s.k] = naGrade(s.n, W, s.segura, !s.idx && s.a.tipo === "FI"); });
     var fim = W.length - 1;
     while (fim >= 0 && series.some(function (s) { return V[s.k][fim] === null; })) fim--;
     W = W.slice(0, fim + 1);
     todos.forEach(function (s) { V[s.k] = V[s.k].slice(0, fim + 1); });
+    // o ultimo ponto e o fim do mes dele? (senao o mes e parcial e sai da oscilacao)
+    var gi = grade.indexOf(W[W.length - 1]);
+    FIM_PARCIAL = !!W.length && gi >= 0 && gi < grade.length - 1 && grade[gi + 1].slice(0, 7) === W[W.length - 1].slice(0, 7);
+    JANELA = { ini: W[0] || null, fim: W[W.length - 1] || null, comum: inicioComum };
 
     var controles = '<div class="controles">' +
       '<select id="c-periodo" aria-label="Período">' +
-      [["tudo", "Todo o período em comum"], ["12", "12 meses"], ["36", "36 meses"], ["60", "60 meses"],
-       ["120", "10 anos"]].map(function (o) {
+      [["6", "6 meses"], ["12", "1 ano"], ["36", "3 anos"], ["60", "5 anos"], ["120", "10 anos"],
+       ["tudo", "Desde o início"], ["perso", "Personalizado"]].map(function (o) {
         return '<option value="' + o[0] + '"' + (EST.periodo === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
       }).join("") + "</select>" +
+      (perso ? '<span class="datas"><label for="c-de">de</label><input type="date" id="c-de" value="' +
+        esc(EST.de || JANELA.ini || "") + '" min="' + esc(JANELA.comum || "") + '" max="' + HOJE + '">' +
+        '<label for="c-ate">até</label><input type="date" id="c-ate" value="' + esc(EST.ate || JANELA.fim || HOJE) +
+        '" min="' + esc(JANELA.comum || "") + '" max="' + HOJE + '"></span>' : "") +
       '<label><input type="checkbox" id="c-reinv"' + (EST.reinvestir ? " checked" : "") +
       ">Reinvestir proventos</label>" +
       INDICES.map(function (s) {
@@ -772,7 +797,21 @@
     ligarControles();
   }
   function ligarControles() {
-    $("c-periodo").addEventListener("change", function (ev) { EST.periodo = ev.target.value; gravarEndereco(); desenhar(); });
+    $("c-periodo").addEventListener("change", function (ev) {
+      EST.periodo = ev.target.value;
+      // personalizado comeca no periodo que estava na tela
+      if (EST.periodo === "perso") { EST.de = EST.de || JANELA.ini; EST.ate = EST.ate || JANELA.fim; }
+      gravarEndereco(); desenhar();
+    });
+    [["c-de", "de"], ["c-ate", "ate"]].forEach(function (c) {
+      var el = $(c[0]);
+      if (el) el.addEventListener("change", function () {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(el.value)) return;
+        EST[c[1]] = el.value;
+        if (EST.de && EST.ate && EST.de > EST.ate) { var t = EST.de; EST.de = EST.ate; EST.ate = t; }
+        gravarEndereco(); desenhar();
+      });
+    });
     $("c-reinv").addEventListener("change", function (ev) { EST.reinvestir = ev.target.checked; gravarEndereco(); desenhar(); });
     [].forEach.call($("resultado").querySelectorAll("input[data-serie]"), function (cb) {
       cb.addEventListener("change", function () { EST.on[cb.dataset.serie] = cb.checked; gravarEndereco(); desenhar(); });
@@ -960,7 +999,7 @@
   function tabelaRisco(todos, W, V) {
     var fins = [0];
     W.forEach(function (d, i) {
-      if (i && d.slice(0, 7) < MES_ATUAL && (i === W.length - 1 || W[i + 1].slice(0, 7) !== d.slice(0, 7))) fins.push(i);
+      if (i && d.slice(0, 7) < MES_ATUAL && (i === W.length - 1 ? !FIM_PARCIAL : W[i + 1].slice(0, 7) !== d.slice(0, 7))) fins.push(i);
     });
     if (fins.length < 13) return "";
     var linhas = [["Volatilidade ao ano", []], ["Maior queda (do pico ao fundo)", []],
@@ -998,8 +1037,12 @@
   function avisos(series, semDado, d0) {
     var a = [], tipos = {};
     series.forEach(function (s) { tipos[s.a.tipo] = true; });
+    var ate = EST.periodo === "perso" && JANELA.fim && JANELA.fim < HOJE ? JANELA.fim : null;
     a.push("<b>Como é calculado:</b> acumulado desde o fechamento de " + (d0 ? dataBR(d0) : "—") +
-      " — o início da janela em comum entre os ativos escolhidos —, um ponto por semana e, nos últimos " +
+      (ate ? " até o de " + dataBR(ate) : "") +
+      (EST.periodo === "perso" ? " — o período escolhido, dentro da janela em comum entre os ativos —"
+                               : " — o início da janela em comum entre os ativos escolhidos —") +
+      ", um ponto por semana e, nos últimos " +
       "12 meses, um por dia útil. A tabela de oscilação é mês a mês, sem o mês corrente. Sem IR, " +
       "corretagem nem custódia.");
     if (tipos.A) a.push("<b>Ações, FIIs e ETFs:</b> fechamento (semanal antes dos últimos 12 meses, diário " +
