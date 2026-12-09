@@ -359,6 +359,13 @@
         if (/SUBSCRI/i.test(x[2] || "")) return;
         out.push([x[0], x[1] / fatorAte(a.id, x[0]), true]);
       });
+      // direito de subscricao (subscricoes.json, desde 2026-12-08, pedido do
+      // Ricardo): o valor teorico do direito na data-base, por cota da epoca,
+      // entra como provento -- no dia seguinte a cota cai por ele. E como o
+      // Mais Retorno e o IFIX contam. Valor 0 = emissao acima da cotacao
+      ((B.subs && B.subs[a.id]) || []).forEach(function (x) {
+        if (x[1] > 0) out.push([x[0], x[1] / fatorAte(a.id, x[0]), true]);
+      });
     }
     return out.sort(porData);
   }
@@ -1047,7 +1054,8 @@
     if (tipos.A) a.push("<b>Ações, FIIs e ETFs:</b> fechamento (semanal antes dos últimos 12 meses, diário " +
       "depois), ajustado pelos desdobramentos e grupamentos. " + (EST.reinvestir
         ? "Proventos (dividendo, JCP bruto, rendimento e amortização de FII) reinvestidos no fechamento " +
-          "do pregão seguinte à data-com (o último dia em que a compra ainda dá direito a eles), quando o preço já caiu."
+          "do pregão seguinte à data-com (o último dia em que a compra ainda dá direito a eles), quando o preço já caiu. Direito de subscrição: o valor teórico do direito na data-base, " +
+          "reinvestido como provento (é como o Mais Retorno e o IFIX contam)."
         : "<b>Sem os proventos</b>: só a variação de preço. O Ibovespa e o S&amp;P daqui reinvestem os " +
           "deles, então nesse modo a comparação favorece os índices."));
     if (tipos.TD) a.push("<b>Tesouro:</b> preço de venda (resgate antecipado), semanal e diário no último " +
@@ -1097,9 +1105,11 @@
 
   // ---------- carga ----------
   // bdrs-sec.json: BDRs de empresa que nao manda balanco a CVM (NVDC34,
-  // GOGL34...), no formato de `empresas`, com os eventos por ticker
+  // GOGL34...), no formato de `empresas`, com os eventos por ticker.
+  // subscricoes.json: opcional; sem ele (json() devolve null) segue sem os direitos
   Promise.all([json("dados-cvm.json"), json("tesouro.json"), json("benchmarks.json"),
-               json("historico.json"), json("proventos.json"), json("bdrs-sec.json")])
+               json("historico.json"), json("proventos.json"), json("bdrs-sec.json"),
+               json("subscricoes.json")])
   .then(function (r) {
     var b = r[0], sec = r[5];
     if (b && sec && sec.empresas) Object.keys(sec.empresas).forEach(function (k) {
@@ -1133,6 +1143,7 @@
     B.bench = r[2] && r[2].series;
     B.hist = r[3];
     B.prov = r[4];
+    B.subs = r[6] && r[6].papeis;
     $("rodape").innerHTML = "<b>Conteúdo educacional, não é recomendação de investimento.</b> " +
       "Rentabilidade passada não garante rentabilidade futura. A ordem dos ativos é a que você " +
       "escolheu; a página não classifica nem sugere nenhum." +
