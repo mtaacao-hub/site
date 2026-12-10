@@ -407,6 +407,9 @@
       (sr.pct >= 100 ? "<b>inteira sob sigilo</b>" : "<b>" + brl(sr.pct, 0) + "% sob sigilo</b>") +
       " — a CVM permite que o fundo esconda posições por até 90 dias, para não revelar a estratégia. Esta é a de " +
       mesExtenso(c.mes) + ", a mais recente aberta.</p>" :
+      c.ausente_recente ? '<p class="mini" style="margin:10px 0 0">O fundo ainda não está nas carteiras de ' +
+      mesExtenso(c.ausente_recente) + " que a CVM já publicou. Esta é a de " + mesExtenso(c.mes) +
+      ", a mais recente.</p>" :
       c.sigilo ? '<p class="mini" style="margin:10px 0 0">' + (c.sigilo >= 100
       ? "A carteira deste mês está <b>inteira sob sigilo</b>" : brl(c.sigilo, 1) + "% do patrimônio está <b>sob sigilo</b>") +
       " — a CVM permite que o fundo esconda posições por até 90 dias, para não revelar a estratégia.</p>" : "";
