@@ -282,6 +282,8 @@
         <input id="f-qtd" type="number" min="1" step="1" placeholder="100"></div>
       <div class="campo num"><label for="f-preco" id="l-preco">Preço (R$)</label>
         <input id="f-preco" type="number" min="0" step="0.01" placeholder="58,20"></div>
+      <div class="campo num"><label for="f-total">Total (R$)</label>
+        <input id="f-total" type="number" min="0" step="0.01" placeholder="5.820,00"></div>
       <button class="acao" id="b-add">Adicionar</button>
       <button class="acao leve" id="b-cancelar" hidden>Cancelar</button>
     </div>
@@ -1967,7 +1969,8 @@
     var rf = $("f-classe").value === "RF", resg = $("f-op").value === "V";
     $("rf-aplicar").hidden = !rf || resg;
     $("rf-resgatar").hidden = !rf || !resg;
-    [$("c-ticker"), $("f-qtd").parentNode, $("f-preco").parentNode].forEach(function (el) { el.hidden = rf; });
+    [$("c-ticker"), $("f-qtd").parentNode, $("f-preco").parentNode, $("f-total").parentNode]
+      .forEach(function (el) { el.hidden = rf; });
     $("f-op").options[0].text = rf ? "Aplicação" : "Compra";
     $("f-op").options[1].text = rf ? "Resgate" : "Venda";
     var idx = $("rf-idx").value;
@@ -2016,7 +2019,7 @@
     $("erro").hidden = true;
     gravarOp({ data: $("f-data").value || HOJE,
                ticker: t, classe: classe, op: $("f-op").value, qtd: q, preco: p });
-    $("f-qtd").value = ""; $("f-preco").value = ""; $("f-ticker").value = "";
+    $("f-qtd").value = ""; $("f-preco").value = ""; $("f-total").value = ""; $("f-ticker").value = "";
     delete $("f-ticker").dataset.chave;
     atualizarDica();
     $("f-ticker").focus();
@@ -2114,7 +2117,7 @@
     $("sugestoes").hidden = true;
     // sugere a cota do dia, se a data lancada e a da ultima cota
     var ca = FUNDOS.atual && FUNDOS.atual[f.chave];
-    if (ca && ($("f-data").value || HOJE) >= ca[0] && !$("f-preco").value) $("f-preco").value = ca[1];
+    if (ca && ($("f-data").value || HOJE) >= ca[0] && !$("f-preco").value) { $("f-preco").value = ca[1]; sincTotal("preco"); }
     atualizarDica();
     carregarLotes([f.chave]).then(atualizarDica);
     $("f-qtd").focus();
@@ -2209,7 +2212,44 @@
   }
   $("dica-preco").addEventListener("click", function (ev) {
     var b = ev.target.closest("button[data-usar]");
-    if (b) { $("f-preco").value = b.dataset.usar; $("f-preco").focus(); }
+    if (b) { $("f-preco").value = b.dataset.usar; sincTotal("preco"); $("f-preco").focus(); }
+  });
+  // TOTAL = quantidade x preco, nos dois sentidos: o cliente muitas vezes
+  // sabe so quanto aportou ("pus R$ 5 mil"). So qtd e preco sao gravados.
+  // Digitou o total: com o preco, sai a quantidade (acao em numero inteiro
+  // e titulo do Tesouro em 0,01, arredondados para baixo, como na compra; a
+  // cota do fundo, ate 8 casas); sem o preco e com a quantidade, sai o preco.
+  // Digitou quantidade ou preco: com os dois, o total; com um deles e o
+  // total, o outro. Ao sair do total, ele vira o qtd x preco de fato
+  function arred(v, casas, baixo) {
+    var f = Math.pow(10, casas);
+    return (baixo ? Math.floor(v * f + 1e-7) : Math.round(v * f)) / f;
+  }
+  function qtdDoTotal(tot, p) {
+    var c = $("f-classe").value;
+    return c === "FI" ? arred(tot / p, 8) : arred(tot / p, c === "TD" ? 2 : 0, true);
+  }
+  function sincTotal(origem) {
+    var q = parseFloat($("f-qtd").value), p = parseFloat($("f-preco").value),
+        tot = parseFloat($("f-total").value);
+    if (origem === "total") {
+      if (!(tot > 0)) return;
+      if (p > 0) $("f-qtd").value = qtdDoTotal(tot, p);
+      else if (q > 0) $("f-preco").value = arred(tot / q, $("f-classe").value === "FI" ? 8 : 2);
+    } else if (q > 0 && p > 0) {
+      $("f-total").value = arred(q * p, 2);
+    } else if (tot > 0 && origem === "qtd" && q > 0) {
+      $("f-preco").value = arred(tot / q, $("f-classe").value === "FI" ? 8 : 2);
+    } else if (tot > 0 && origem === "preco" && p > 0) {
+      $("f-qtd").value = qtdDoTotal(tot, p);
+    }
+  }
+  $("f-qtd").addEventListener("input", function () { sincTotal("qtd"); });
+  $("f-preco").addEventListener("input", function () { sincTotal("preco"); });
+  $("f-total").addEventListener("input", function () { sincTotal("total"); });
+  $("f-total").addEventListener("change", function () {
+    var q = parseFloat($("f-qtd").value), p = parseFloat($("f-preco").value);
+    if (q > 0 && p > 0) $("f-total").value = arred(q * p, 2);
   });
   ["f-data", "f-op", "f-classe"].forEach(function (id) { $(id).addEventListener("change", atualizarDica); });
   ["input", "change"].forEach(function (ev) {
@@ -2222,7 +2262,7 @@
     if ($("f-classe").value === "FI" && k) carregarLotes([k]).then(atualizarDica);
   });
   $("b-add").addEventListener("click", adicionar);
-  ["f-ticker", "f-qtd", "f-preco", "rf-valor", "rf-resg", "rf-taxa"].forEach(function (id) {
+  ["f-ticker", "f-qtd", "f-preco", "f-total", "rf-valor", "rf-resg", "rf-taxa"].forEach(function (id) {
     $(id).addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") adicionar();
     });
@@ -2258,7 +2298,8 @@
       var f = c === "FI" && fundoDe(o.ticker);
       $("f-ticker").value = f ? f.nome : o.ticker;
       if (c === "FI") $("f-ticker").dataset.chave = o.ticker;
-      $("f-qtd").value = o.qtd; $("f-preco").value = o.preco;
+      $("f-qtd").value = o.qtd; $("f-preco").value = o.preco; $("f-total").value = "";
+      sincTotal("qtd");
     }
     ajustarRF();
     EDIT = i;
@@ -2284,7 +2325,7 @@
   }
   $("b-cancelar").addEventListener("click", function () {
     fimEdicao();
-    ["f-ticker", "f-qtd", "f-preco", "rf-emissor", "rf-onde", "rf-taxa", "rf-venc", "rf-valor"]
+    ["f-ticker", "f-qtd", "f-preco", "f-total", "rf-emissor", "rf-onde", "rf-taxa", "rf-venc", "rf-valor"]
       .forEach(function (k) { $(k).value = ""; });
     delete $("f-ticker").dataset.chave;
     erroForm(null); atualizarDica(); render();
