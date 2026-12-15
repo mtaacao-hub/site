@@ -64,6 +64,14 @@
   .bloco h3{margin:0 0 12px;font-size:.72rem;text-transform:uppercase;
     letter-spacing:.07em;color:var(--gold-ink);font-weight:700}
   .duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+  details.final{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0}
+  details.final > summary{cursor:pointer;padding:13px 17px;font-weight:700;font-size:.85rem;color:var(--ink);list-style:none}
+  details.final > summary::-webkit-details-marker{display:none}
+  details.final > summary::before{content:"+";display:inline-block;width:18px;color:var(--gold-ink);font-weight:700}
+  details.final[open] > summary::before{content:"−"}
+  details.final > p.mini{margin:0 17px 12px}
+  details.final > .duas, details.final > .bloco{margin:0 12px 12px}
+  details.final .bloco{box-shadow:none}
   .controles{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px;font-size:.8rem}
   .controles label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink-2);font-weight:600}
   .controles select{padding:5px 8px;border-radius:6px;border:1px solid var(--line-forte);
@@ -429,25 +437,58 @@
       brl(soma, 1) + "% do patrimônio: na carteira que o fundo manda à CVM, derivativo entra pelo valor da " +
       "posição e nem toda conta do fundo aparece. A diferença para 100% vem daí.</p>" : "";
     if (!c.comp.length) return '<div class="bloco">' + (sig || '<div class="vazio">Carteira vazia no último informe.</div>') + "</div>";
-    var pos = c.comp.filter(function (x) { return x[1] > 0; });
+    return '<div class="duas">' + htmlComp(c.comp, "Por tipo de ativo (% do patrimônio)", nota + sig) +
+      htmlTop(c.top, "Maiores posições (" + c.top.length + " de " + c.n + ")") + "</div>" + blocoFinal(c.final);
+  }
+  function htmlComp(lista, titulo, extra) {
+    var pos = lista.filter(function (x) { return x[1] > 0; }), neg = lista.filter(function (x) { return x[1] < 0; });
     var maior = Math.max.apply(null, pos.map(function (x) { return x[1]; }).concat([1]));
-    var comp = '<div class="bloco"><h3>Por tipo de ativo (% do patrimônio)</h3><div class="barras">' +
+    return '<div class="bloco"><h3>' + titulo + '</h3><div class="barras">' +
       pos.map(function (x) {
         return '<div class="linha-barra"><span>' + esc(x[0]) + '</span><span class="trilho"><i style="width:' +
           (x[1] / maior * 100) + '%"></i></span><b>' + brl(x[1], 1) + "%</b></div>";
       }).join("") + "</div>" +
-      (c.comp.some(function (x) { return x[1] < 0; }) ? '<p class="mini" style="margin:10px 0 0">Posições negativas ' +
-        "(vendidas, a pagar): " + c.comp.filter(function (x) { return x[1] < 0; }).map(function (x) {
-          return esc(x[0]) + " " + brl(x[1], 1) + "%"; }).join(", ") + ".</p>" : "") +
-      nota + sig + "</div>";
-    var top = '<div class="bloco"><h3>Maiores posições (' + c.top.length + " de " + c.n + ")</h3>" +
-      '<div class="quadro" style="border:0"><table><tbody>' + c.top.map(function (x) {
+      (neg.length ? '<p class="mini" style="margin:10px 0 0">Posições negativas (vendidas, a pagar): ' +
+        neg.map(function (x) { return esc(x[0]) + " " + brl(x[1], 1) + "%"; }).join(", ") + ".</p>" : "") +
+      (extra || "") + "</div>";
+  }
+  function htmlTop(lista, titulo) {
+    return '<div class="bloco"><h3>' + titulo + "</h3>" +
+      '<div class="quadro" style="border:0"><table><tbody>' + lista.map(function (x) {
         var cod = x[2] === "Ações" && (/^([A-Z]{4}\d{1,2})\b/.exec(x[0]) || [])[1];
         var nm = x[3] && B.idx[x[3]] ? '<a href="#' + esc(x[3]) + '">' + esc(x[0]) + "</a>" :
           cod ? '<a href="acoes.html?t=' + cod + '">' + esc(x[0]) + "</a>" : esc(x[0]);
         return "<tr><td>" + nm + '<div class="mini">' + esc(x[2]) + "</div></td><td>" + num(x[1], 1, "%") + "</td></tr>";
       }).join("") + "</tbody></table></div></div>";
-    return '<div class="duas">' + comp + top + "</div>";
+  }
+  // carteira final (fundo de fundos): o pipeline soma o que ha dentro de cada
+  // fundo investido, proporcional ao peso, ate o ultimo nivel
+  var TITULO_PUB = {
+    "LETRAS FINANCEIRAS DO TESOURO": "LFT (Tesouro Selic)",
+    "LETRAS DO TESOURO NACIONAL": "LTN (prefixado)",
+    "NOTAS DO TESOURO NACIONAL SERIE B": "NTN-B (IPCA+)",
+    "NOTAS DO TESOURO NACIONAL - SERIE F": "NTN-F (prefixado com juros)",
+    "NOTAS DO TESOURO NACIONAL SERIE C": "NTN-C (IGP-M)",
+    "NOTAS DO TESOURO NACIONAL SERIE I": "NTN-I"
+  };
+  function blocoFinal(f) {
+    if (!f || !f.comp || !f.comp.length) return "";
+    var tit = (f.titulos || []).filter(function (x) { return x[1] >= 0.05; });
+    var maiorT = Math.max.apply(null, tit.map(function (x) { return x[1]; }).concat([1]));
+    var titHtml = tit.length ? '<div class="bloco"><h3>Títulos públicos por tipo (% do total)</h3><div class="barras">' +
+      tit.map(function (x) {
+        return '<div class="linha-barra"><span>' + esc(TITULO_PUB[x[0]] || x[0]) + '</span><span class="trilho"><i style="width:' +
+          (x[1] / maiorT * 100) + '%"></i></span><b>' + brl(x[1], 1) + "%</b></div>";
+      }).join("") + '</div><p class="mini" style="margin:10px 0 0">Títulos que os fundos têm de fato. ' +
+      "Compromissada fica fora: nela o título é só a garantia de um empréstimo de um dia.</p></div>" : "";
+    var sigilo = f.comp.some(function (x) { return x[0] === "Sob sigilo"; });
+    return '<details class="final"><summary>Ver a carteira final, abrindo os fundos investidos</summary>' +
+      '<p class="mini">' + brl(f.fundos, 0) + "% do fundo está em cotas de outros fundos. Aqui entra o que há " +
+      "dentro de cada um, proporcional ao peso, até o último nível (fundo de fundo de master). Fundo que não manda " +
+      "carteira à CVM (FIDC, ETF, FII, FIP) aparece pelo tipo. Cada fundo entra com a carteira mais recente aberta, " +
+      "então os meses podem variar" + (sigilo ? '; "Sob sigilo" é a parte que algum fundo da cadeia esconde' : "") +
+      ".</p><div class=\"duas\">" + htmlComp(f.comp, "Por tipo de ativo (% do total)") +
+      htmlTop(f.top, "Maiores posições na carteira final") + "</div>" + titHtml + "</details>";
   }
 
   // ---------- grafico de rentabilidade: fundo x CDI x IPCA ----------
