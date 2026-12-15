@@ -353,8 +353,10 @@
     // patrimonio e cotistas
     if (fi.pl_mi || fi.cotistas)
       h += '<h2 class="sec">Patrimônio e cotistas, 5 anos</h2><div class="duas">' +
-        '<div class="bloco"><h3>Patrimônio (R$ milhões)</h3><svg class="g" id="g-pl"></svg></div>' +
-        '<div class="bloco"><h3>Cotistas</h3><svg class="g" id="g-cot"></svg></div></div>';
+        '<div class="bloco"><h3>Patrimônio (R$ milhões)</h3><div class="grafico"><svg class="g" id="g-pl"></svg>' +
+        '<div class="dica" id="g-pl-dica"></div></div></div>' +
+        '<div class="bloco"><h3>Cotistas</h3><div class="grafico"><svg class="g" id="g-cot"></svg>' +
+        '<div class="dica" id="g-cot-dica"></div></div></div></div>';
 
     // feeders
     if (feeders.length) {
@@ -385,8 +387,10 @@
 
     $("conteudo").innerHTML = h;
     desenharRent(f);
-    if (fi.pl_mi) barras("g-pl", fi.pl_mi, function (v) { return brl(v, v && v < 10 ? 1 : 0); });
-    if (fi.cotistas) barras("g-cot", fi.cotistas, function (v) { return brl(v, 0); });
+    if (fi.pl_mi) barras("g-pl", fi.pl_mi, function (v) { return brl(v, v && v < 10 ? 1 : 0); },
+      function (v) { return reais(v * 1e6); });
+    if (fi.cotistas) barras("g-cot", fi.cotistas, function (v) { return brl(v, 0); },
+      function (v) { return brl(v, 0) + (v === 1 ? " cotista" : " cotistas"); });
     if (feeders.length) {
       Promise.all(feeders.slice(0, 40).map(function (x) { return lote("m", x.chave); })).then(function () {
         feeders.slice(0, 40).forEach(function (x) {
@@ -561,8 +565,9 @@
     alvo.addEventListener("touchstart", mover, { passive: true });
     alvo.addEventListener("mouseleave", sair);
   }
-  // barras mensais (patrimonio, cotistas): partem do zero
-  function barras(id, s, fmt) {
+  // barras mensais (patrimonio, cotistas): partem do zero. Rotulo flutuante
+  // com mes e valor ao passar o mouse ou tocar/arrastar o dedo
+  function barras(id, s, fmt, fmtDica) {
     var svg = $(id); if (!svg) return;
     var W = Math.max(280, svg.parentNode.clientWidth - 34 || 480), H = 160, m = { t: 8, r: 6, b: 22, l: 46 };
     var vals = s[1], mes0 = s[0], max = Math.max.apply(null, vals.filter(function (v) { return v !== null; }).concat([0]));
@@ -579,10 +584,30 @@
       if (mes.slice(5) === "01") g += '<text x="' + (m.l + bw * (i + 0.5)) + '" y="' + (H - 6) + '" text-anchor="middle">' + mes.slice(0, 4) + "</text>";
       if (v === null) return;
       var hh = (H - m.t - m.b) * v / hi;
-      g += '<rect x="' + (m.l + bw * i + 0.5) + '" y="' + (H - m.b - hh) + '" width="' + Math.max(1, bw - 1.5) +
-        '" height="' + hh + '" rx="1.5" fill="#10233B"><title>' + mesExtenso(mes) + ": " + fmt(v) + "</title></rect>";
+      g += '<rect data-i="' + i + '" x="' + (m.l + bw * i + 0.5) + '" y="' + (H - m.b - hh) + '" width="' + Math.max(1, bw - 1.5) +
+        '" height="' + hh + '" rx="1.5" fill="#10233B"/>';
     });
+    g += '<rect class="alvo" x="' + m.l + '" y="0" width="' + (W - m.l - m.r) + '" height="' + H + '" fill="transparent"/>';
     svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("height", H); svg.innerHTML = g;
+    var dica = $(id + "-dica"), alvo = svg.querySelector(".alvo"), aceso = null;
+    if (!dica) return;
+    function mover(ev) {
+      var b = svg.getBoundingClientRect(), px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - b.left) * W / b.width;
+      var i = Math.max(0, Math.min(vals.length - 1, Math.floor((px - m.l) / bw)));
+      if (aceso) aceso.setAttribute("fill", "#10233B");
+      aceso = svg.querySelector('rect[data-i="' + i + '"]');
+      if (aceso) aceso.setAttribute("fill", "#C9A227");
+      dica.innerHTML = "<b>" + mesExtenso(mesMais(mes0, i)) + '</b><div><span class="v">' +
+        (vals[i] === null ? "sem dado" : fmtDica(vals[i])) + "</span></div>";
+      dica.style.display = "block";
+      var dx = (m.l + bw * (i + 0.5)) / W * b.width, lw = dica.offsetWidth;
+      dica.style.left = (dx + 12 + lw > b.width ? Math.max(0, dx - 12 - lw) : dx + 12) + "px"; dica.style.top = "4px";
+    }
+    function sair() { dica.style.display = "none"; if (aceso) aceso.setAttribute("fill", "#10233B"); aceso = null; }
+    alvo.addEventListener("mousemove", mover);
+    alvo.addEventListener("touchmove", mover, { passive: true });
+    alvo.addEventListener("touchstart", mover, { passive: true });
+    alvo.addEventListener("mouseleave", sair);
   }
 
   window.addEventListener("hashchange", function () {
