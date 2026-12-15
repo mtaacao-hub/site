@@ -72,7 +72,7 @@
      primeiros, como na carteira. A cor fica com o ativo enquanto ele estiver
      na lista -- tirar um nao repinta os outros. */
   .cmp{--s-a0:#10233B;--s-a1:#008300;--s-a2:#6250d6;--s-a3:#e34948;
-    --s-cdi:#2a78d6;--s-ipca:#eb6834;--s-ibov:#1baf7a;--s-sp500_brl:#eda100;--s-sp500:#e87ba4}
+    --s-cdi:#2a78d6;--s-ipca:#eb6834;--s-ibov:#1baf7a;--s-sp500_brl:#eda100;--s-sp500:#e87ba4;--s-imab:#7d5bd0}
   .amostra{display:inline-block;width:14px;height:3px;border-radius:2px;flex:none}
   .controles{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;
     margin-bottom:12px;font-size:.8rem}
@@ -156,9 +156,9 @@
   // periodo: "tudo" (desde o inicio da janela em comum), meses ("6", "12",
   // "36", "60", "120") ou "perso", com as datas `de` e `ate` (AAAA-MM-DD)
   var EST = { ativos: [], slots: {}, periodo: "tudo", de: null, ate: null, reinvestir: true, x: 6,
-              on: { cdi: true, ipca: true, ibov: false, sp500_brl: false, sp500: false } };
+              on: { cdi: true, ipca: true, imab: false, ibov: false, sp500_brl: false, sp500: false } };
   var INDICES = [
-    { k: "cdi", nome: "CDI" }, { k: "ipca", nome: "IPCA+" }, { k: "ibov", nome: "Ibovespa" },
+    { k: "cdi", nome: "CDI" }, { k: "ipca", nome: "IPCA+" }, { k: "imab", nome: "IMA-B" }, { k: "ibov", nome: "Ibovespa" },
     { k: "sp500_brl", nome: "S&P 500 (R$)" }, { k: "sp500", nome: "S&P 500 (US$)" }];
 
   var B = { dados: {}, tesouro: null, bench: null, hist: null, prov: null,
@@ -289,7 +289,7 @@
   var DIAS_DIARIO = 380;
   // quanto um ponto vale depois da ultima data da serie (fim de semana,
   // feriado, fundo que a CVM publica com atraso); alem disso, sem dado
-  var SEGURA = { A: 12, TD: 12, FI: 45, cdi: 7, ipca: 7, ibov: 12, sp500: 12, sp500_brl: 12 };
+  var SEGURA = { A: 12, TD: 12, FI: 45, cdi: 7, ipca: 7, ibov: 12, sp500: 12, sp500_brl: 12, imab: 7 };
 
   // ultimo dia UTIL do mes (o fechamento do mes; um fim de semana deixaria o
   // ponto do fundo depois do da grade e o mes vazaria para o seguinte)
@@ -1066,7 +1066,8 @@
       "mês ao outro), já líquida das taxas de " +
       "administração e performance; antes de IR e come-cotas. Na previdência, a taxa de carregamento do " +
       "plano fica fora.");
-    a.push("<b>Índices:</b> CDI e IPCA do Banco Central; Ibovespa da B3; S&amp;P 500 com dividendos " +
+    a.push("<b>Índices:</b> CDI e IPCA do Banco Central; IMA-B da ANBIMA (carteira de NTN-B, os títulos " +
+      "do Tesouro IPCA+, a preço de mercado); Ibovespa da B3; S&amp;P 500 com dividendos " +
       "reinvestidos, em dólar e convertido pela PTAX. IPCA+X compõe o IPCA mensal com X% ao ano, " +
       "distribuído por igual pelos dias úteis do mês.");
     if (semDado.length) a.push("<b>Sem histórico</b> para: " + esc(semDado.join(", ")) + ".");
