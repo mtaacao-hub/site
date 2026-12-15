@@ -413,15 +413,14 @@
       c.sigilo ? '<p class="mini" style="margin:10px 0 0">' + (c.sigilo >= 100
       ? "A carteira deste mês está <b>inteira sob sigilo</b>" : brl(c.sigilo, 1) + "% do patrimônio está <b>sob sigilo</b>") +
       " — a CVM permite que o fundo esconda posições por até 90 dias, para não revelar a estratégia.</p>" : "";
-    // a carteira da CDA e bruta: nao traz as contas a pagar e a receber do
-    // fundo (taxas, resgates e operacoes a liquidar), e derivativo e
-    // compromissada entram pelo valor da posicao. Por isso a soma raramente
-    // da 100% certo; com sigilo a soma nao quer dizer nada
+    // desde 15/12/2026 os valores a pagar entram negativos (a CVM grava
+    // positivo) e a soma da quase sempre 100% (95% dos fundos de out/2026).
+    // O que sobra: derivativo pelo valor da posicao, PL de outra data,
+    // posicao omitida; com sigilo a soma nao quer dizer nada
     var soma = c.comp.reduce(function (t, x) { return t + x[1]; }, 0);
     var nota = !c.sigilo && Math.abs(soma - 100) >= 0.3 ? '<p class="mini" style="margin:10px 0 0">A soma dá ' +
-      brl(soma, 1) + "%: a CVM lista as posições, mas não as contas a pagar e a receber do fundo (taxas, resgates " +
-      "e operações a liquidar), e derivativo e compromissada entram pelo valor bruto da posição. A diferença " +
-      "para 100% é isso.</p>" : "";
+      brl(soma, 1) + "% do patrimônio: na carteira que o fundo manda à CVM, derivativo entra pelo valor da " +
+      "posição e nem toda conta do fundo aparece. A diferença para 100% vem daí.</p>" : "";
     if (!c.comp.length) return '<div class="bloco">' + (sig || '<div class="vazio">Carteira vazia no último informe.</div>') + "</div>";
     var pos = c.comp.filter(function (x) { return x[1] > 0; });
     var maior = Math.max.apply(null, pos.map(function (x) { return x[1]; }).concat([1]));
