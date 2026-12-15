@@ -177,8 +177,11 @@
     if (Math.abs(v) >= 1e6) return "R$ " + brl(v / 1e6, v >= 1e8 ? 0 : 1) + " mi";
     return "R$ " + brl(v, 0);
   }
+  // no-cache: o navegador sempre confere com o servidor (304 se nao mudou).
+  // Sem isso o GitHub Pages deixa guardar 10 min e a ficha mostrava a
+  // carteira de antes de uma republicacao
   function json(url) {
-    return fetch(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
+    return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
   }
   var TIPO = { master: "master", feeder: "feeder", prev: "previdência" };
 
