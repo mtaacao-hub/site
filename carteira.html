@@ -1010,7 +1010,7 @@
 
     $("resumo").innerHTML =
       "<div><dt>Valor hoje</dt><dd>R$ " + brl(totalAtual) + "</dd>" +
-        '<div class="obs">' + abertas.length + " posições</div></div>" +
+        '<div class="obs">' + abertas.length + (abertas.length === 1 ? " posição" : " posições") + "</div></div>" +
       "<div><dt>Custo</dt><dd>R$ " + brl(totalCusto) + "</dd></div>" +
       "<div><dt>Não realizado</dt><dd>" + sinal(lucro) + "</dd>" +
         '<div class="obs">' + (totalCusto ? sinal(lucro / totalCusto * 100, 1, "%") : "—") +

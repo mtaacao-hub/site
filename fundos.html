@@ -432,13 +432,31 @@
     // positivo) e a soma da quase sempre 100% (95% dos fundos de out/2026).
     // O que sobra: derivativo pelo valor da posicao, PL de outra data,
     // posicao omitida; com sigilo a soma nao quer dizer nada
-    var soma = c.comp.reduce(function (t, x) { return t + x[1]; }, 0);
-    var nota = !c.sigilo && Math.abs(soma - 100) >= 0.3 ? '<p class="mini" style="margin:10px 0 0">A soma dá ' +
-      brl(soma, 1) + "% do patrimônio: na carteira que o fundo manda à CVM, derivativo entra pelo valor da " +
-      "posição e nem toda conta do fundo aparece. A diferença para 100% vem daí.</p>" : "";
+    var nota = notaSoma(c);
     if (!c.comp.length) return '<div class="bloco">' + (sig || '<div class="vazio">Carteira vazia no último informe.</div>') + "</div>";
     return '<div class="duas">' + htmlComp(c.comp, "Por tipo de ativo (% do patrimônio)", nota + sig) +
-      htmlTop(c.top, "Maiores posições (" + c.top.length + " de " + c.n + ")") + "</div>" + blocoFinal(c.final);
+      htmlTop(c.top, "Maiores posições (" + c.top.length + " de " + c.n + ")") + "</div>" +
+      blocoAnterior(c) + blocoFinal(c.final);
+  }
+  function notaSoma(c) {
+    var soma = c.comp.reduce(function (t, x) { return t + x[1]; }, 0);
+    return !c.sigilo && Math.abs(soma - 100) >= 0.3 ? '<p class="mini" style="margin:10px 0 0">A soma dá ' +
+      brl(soma, 1) + "% do patrimônio: na carteira que o fundo manda à CVM, derivativo entra pelo valor da " +
+      "posição e nem toda conta do fundo aparece. A diferença para 100% vem daí.</p>" : "";
+  }
+  // fundo que esconde de 10% a 50% no mes: a carteira mais aberta dos 4
+  // meses anteriores, que a CVM ja republicou com o sigilo vencido
+  function blocoAnterior(c) {
+    var a = c.anterior;
+    if (!a || !a.comp || !a.comp.length) return "";
+    return '<details class="final"><summary>Ver a carteira de ' + mesExtenso(a.mes) + ", " +
+      (a.sigilo ? "com só " + brl(a.sigilo, 1) + "% sob sigilo" : "sem nada sob sigilo") + "</summary>" +
+      '<p class="mini">Em ' + mesExtenso(c.mes) + " o fundo esconde " + brl(c.sigilo, 1) +
+      "% do patrimônio. Quando o prazo do sigilo vence, a CVM republica o mês com essas posições abertas: " +
+      "esta é a carteira mais completa dos últimos meses. Ela mostra o que o fundo tinha naquele mês, " +
+      "não necessariamente o que tem hoje.</p>" +
+      '<div class="duas">' + htmlComp(a.comp, "Por tipo de ativo (% do patrimônio)", notaSoma(a)) +
+      htmlTop(a.top, "Maiores posições (" + a.top.length + " de " + a.n + ")") + "</div></details>";
   }
   function htmlComp(lista, titulo, extra) {
     var pos = lista.filter(function (x) { return x[1] > 0; }), neg = lista.filter(function (x) { return x[1] < 0; });
