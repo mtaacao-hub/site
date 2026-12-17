@@ -29,6 +29,26 @@
   .marca{font-weight:800;color:var(--ink);font-size:.95rem}
   .marca span{color:var(--ink-3);font-weight:600}
 
+  /* ---------- varias carteiras (uma por cliente, por objetivo...) ---------- */
+  .carteiras{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px}
+  .carteiras .aba{font-family:var(--font);font-size:.8rem;font-weight:600;padding:7px 14px;
+    border-radius:999px;border:1px solid var(--line-forte);background:var(--card);
+    color:var(--ink-2);cursor:pointer;max-width:240px;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .carteiras .aba:hover{border-color:var(--gold);color:var(--ink)}
+  .carteiras .aba.ativa{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+  .carteiras .aba.nova{border-style:dashed;color:var(--gold-ink)}
+  .carteiras .esp{flex:1}
+  .carteiras .lnk2{background:none;border:0;font-family:var(--font);font-size:.75rem;
+    font-weight:600;color:var(--ink-3);cursor:pointer;padding:4px 6px;text-decoration:underline}
+  .carteiras .lnk2:hover{color:var(--ink)}
+  .carteiras .lnk2.del:hover{color:var(--vermelho)}
+  .carteiras .nome-cart{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .carteiras input{padding:7px 10px;border-radius:8px;border:1px solid var(--line-forte);
+    font-family:var(--font);font-size:.85rem;width:240px;max-width:100%;color:var(--ink)}
+  .carteiras input:focus{outline:2px solid var(--gold);outline-offset:1px}
+  .carteiras button.acao{padding:7px 14px;font-size:.8rem}
+
   /* ---------- resumo ---------- */
   .resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));
     gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;
@@ -258,6 +278,7 @@
 <div class="wrap">
 
 
+  <div class="carteiras" id="carteiras" role="toolbar" aria-label="Carteiras"></div>
   <dl class="resumo" id="resumo"></dl>
 
   <div class="lancar">
@@ -640,15 +661,69 @@
   // quando for a hora, o que muda e SO este objeto: `ler` e `gravar` viram
   // uma chamada de rede autenticada e o resto da pagina nao sabe da
   // diferenca. Por isso nenhuma outra parte do codigo toca em localStorage.
+  //
+  // VARIAS CARTEIRAS (desde 2026-12-17, pedido do Ricardo): uma por cliente
+  // ou por objetivo. A lista fica em `chaveLista` ({ativa, carteiras: [{id,
+  // nome}]}) e as operacoes de cada uma numa chave propria. A carteira "1"
+  // usa a chave de sempre, entao quem ja tinha lancamentos nao perde nada e
+  // nao ha migracao. `ler` e `gravar` continuam valendo para a carteira
+  // ativa. No login, a lista vira a do cliente (ou a do assessor) no servidor.
   var Armazem = {
     chave: "muitaacao.carteira.v1",
+    chaveLista: "muitaacao.carteiras.v1",
+    PADRAO: "Minha carteira",
+    _mem: null,                       // a lista, se o navegador nao deixa gravar
+    _chaveOps: function (id) { return id === "1" ? this.chave : this.chave + "." + id; },
+    _lista: function () {
+      try {
+        var l = JSON.parse(localStorage.getItem(this.chaveLista) || "null");
+        if (l && l.carteiras && l.carteiras.length) return l;
+      } catch (e) {}
+      return this._mem || { ativa: "1", carteiras: [{ id: "1", nome: this.PADRAO }] };
+    },
+    _gravarLista: function (l) {
+      this._mem = l;
+      try { localStorage.setItem(this.chaveLista, JSON.stringify(l)); } catch (e) {}
+    },
+    carteiras: function () {
+      return this._lista().carteiras.map(function (c) { return { id: c.id, nome: c.nome }; });
+    },
+    ativa: function () {
+      var l = this._lista();
+      return l.carteiras.some(function (c) { return c.id === l.ativa; }) ? l.ativa : l.carteiras[0].id;
+    },
+    usar: function (id) {
+      var l = this._lista();
+      if (!l.carteiras.some(function (c) { return c.id === id; })) return;
+      l.ativa = id; this._gravarLista(l);
+    },
+    criar: function (nome) {
+      var l = this._lista(), id = String(Date.now());
+      l.carteiras.push({ id: id, nome: nome });
+      l.ativa = id; this._gravarLista(l);
+      return id;
+    },
+    renomear: function (id, nome) {
+      var l = this._lista();
+      l.carteiras.forEach(function (c) { if (c.id === id) c.nome = nome; });
+      this._gravarLista(l);
+    },
+    // apaga a carteira e as operacoes dela; a ultima nao sai (a tela nem oferece)
+    apagar: function (id) {
+      var l = this._lista();
+      if (l.carteiras.length < 2) return;
+      l.carteiras = l.carteiras.filter(function (c) { return c.id !== id; });
+      if (l.ativa === id) l.ativa = l.carteiras[0].id;
+      this._gravarLista(l);
+      try { localStorage.removeItem(this._chaveOps(id)); } catch (e) {}
+    },
     ler: function () {
       try {
-        return JSON.parse(localStorage.getItem(this.chave) || "[]");
+        return JSON.parse(localStorage.getItem(this._chaveOps(this.ativa())) || "[]");
       } catch (e) { return []; }      // navegador privado, site data bloqueado
     },
     gravar: function (ops) {
-      try { localStorage.setItem(this.chave, JSON.stringify(ops)); } catch (e) {}
+      try { localStorage.setItem(this._chaveOps(this.ativa()), JSON.stringify(ops)); } catch (e) {}
     }
   };
 
@@ -1711,6 +1786,12 @@
         var n = ev.target.value.trim();
         $("rel-titulo").textContent = n ? "Carteira de " + n : "Relatório da carteira";
       });
+      // com varias carteiras, o nome dela (em geral o do cliente) ja vem no campo
+      var nc = nomeCarteira();
+      if (nc && nc !== Armazem.PADRAO) {
+        $("rel-nome").value = nc;
+        $("rel-nome").dispatchEvent(new Event("input"));
+      }
       ligarBarra();
     }).catch(function (e) {
       el.innerHTML = barraRelatorio() + '<div class="folha"><div class="corpo"><div class="vazio">' +
@@ -2310,6 +2391,76 @@
     erroForm(null); atualizarDica(); render();
     document.querySelector(".lancar").scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  // ---------- varias carteiras ----------
+  // Abre a carteira ativa do Armazem: na carga e a cada troca. Com fundo na
+  // carteira, a base de fundos vem antes do desenho; se ela falhar, a posicao
+  // aparece "sem cotacao" e o resto segue
+  function abrirCarteira() {
+    fimEdicao();
+    OPS = Armazem.ler();
+    desenharCarteiras(null);
+    var espera = [];
+    if (OPS.some(function (o) { return classeDe(o) === "FI"; }))
+      espera.push(carregarFundos().then(lotesDaCarteira));
+    if (OPS.some(function (o) { return classeDe(o) === "RF"; })) espera.push(carregarRF());
+    if ($("f-classe").value === "RF") ajustarRF();   // titulos e bancos da outra carteira
+    return Promise.all(espera).then(render).then(seguirTesouro);
+  }
+  function nomeCarteira() {
+    var at = Armazem.ativa(), c = Armazem.carteiras().filter(function (x) { return x.id === at; })[0];
+    return c ? c.nome : "";
+  }
+  // modo: null (as abas), "nova" ou "renomear" (o campo do nome no lugar dos botoes)
+  function desenharCarteiras(modo) {
+    var cs = Armazem.carteiras(), at = Armazem.ativa(), h = cs.map(function (c) {
+      return '<button class="aba' + (c.id === at ? ' ativa" aria-pressed="true' : '" aria-pressed="false') +
+        '" data-cart="' + esc(c.id) + '" title="' + esc(c.nome) + '">' + esc(c.nome) + "</button>";
+    });
+    if (modo) {
+      h.push('<span class="nome-cart"><input id="cart-nome" maxlength="40" aria-label="Nome da carteira" ' +
+        'placeholder="Nome (ex.: o do cliente)" value="' + (modo === "renomear" ? esc(nomeCarteira()) : "") + '">' +
+        '<button class="acao" id="cart-ok" data-modo="' + modo + '">' + (modo === "nova" ? "Criar" : "Salvar") + "</button>" +
+        '<button class="acao leve" id="cart-cancelar">Cancelar</button></span>');
+    } else {
+      h.push('<button class="aba nova" id="cart-nova">+ Nova carteira</button><span class="esp"></span>' +
+        '<button class="lnk2" id="cart-renomear">Renomear</button>' +
+        (cs.length > 1 ? '<button class="lnk2 del" id="cart-excluir">Excluir esta carteira</button>' : ""));
+    }
+    $("carteiras").innerHTML = h.join("");
+    if (modo) { $("cart-nome").focus(); $("cart-nome").select(); }
+  }
+  function confirmarNome() {
+    var nome = $("cart-nome").value.replace(/\s+/g, " ").trim();
+    if (!nome) { $("cart-nome").focus(); return; }
+    if ($("cart-ok").dataset.modo === "nova") { Armazem.criar(nome); abrirCarteira(); }
+    else { Armazem.renomear(Armazem.ativa(), nome); desenharCarteiras(null); }
+  }
+  $("carteiras").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.cart) {
+      if (b.dataset.cart === Armazem.ativa()) return;
+      Armazem.usar(b.dataset.cart);
+      abrirCarteira();
+    } else if (b.id === "cart-nova") desenharCarteiras("nova");
+    else if (b.id === "cart-renomear") desenharCarteiras("renomear");
+    else if (b.id === "cart-cancelar") desenharCarteiras(null);
+    else if (b.id === "cart-ok") confirmarNome();
+    else if (b.id === "cart-excluir") {
+      var n = OPS.length;
+      if (!confirm('Excluir a carteira "' + nomeCarteira() + '"' +
+          (n === 1 ? " e a operação dela" : n ? " e as " + n + " operações dela" : "") +
+          "? Não dá para desfazer.")) return;
+      Armazem.apagar(Armazem.ativa());
+      abrirCarteira();
+    }
+  });
+  $("carteiras").addEventListener("keydown", function (ev) {
+    if (ev.target.id !== "cart-nome") return;
+    if (ev.key === "Enter") confirmarNome();
+    else if (ev.key === "Escape") desenharCarteiras(null);
+  });
+
   function fimEdicao() {
     if (EDIT === null) return;
     EDIT = null;
@@ -2461,14 +2612,7 @@
       "valor da cota que estão no extrato.<br><br>" +
       "Cotações do pregão de <b>" + esc(dmy(b.pregao)) +
       "</b>. Conteúdo educacional, não é recomendação de investimento.";
-    OPS = Armazem.ler();
-    // com fundo na carteira, a base de fundos vem antes do primeiro desenho;
-    // se ela falhar, a posicao aparece "sem cotacao" e o resto segue
-    var espera = [];
-    if (OPS.some(function (o) { return classeDe(o) === "FI"; }))
-      espera.push(carregarFundos().then(lotesDaCarteira));
-    if (OPS.some(function (o) { return classeDe(o) === "RF"; })) espera.push(carregarRF());
-    Promise.all(espera).then(render).then(seguirTesouro);
+    abrirCarteira();
   }).catch(function () {
     $("conteudo").innerHTML = '<div class="vazio">Não consegui carregar a base de cotações.</div>';
   });
