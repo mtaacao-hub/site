@@ -277,6 +277,27 @@
     if (a) p[a[0].slice(0, 7)] = a[1];
     return p;
   }
+  // custo medido: quanto o fundo rendeu a menos que o master nos ultimos 12
+  // meses fechados. So para quem tem 95%+ da carteira no master, onde essa
+  // diferenca e o que o fundo cobra (administracao, gestao, distribuicao e
+  // performance). A taxa do extrato da CVM fica abaixo do medido em metade
+  // dos feeders (medido em 17/12/2026: Itau Flexprev Privilege, extrato
+  // 0,04%, medido 0,27%, o que o Itau divulga)
+  function custoMedido(f, fi) {
+    if (!f.master) return null;
+    var car = fi.carteira, mk = f.master.split("-")[0];
+    var peso = car && car.top ? car.top.reduce(function (s, t) { return s + (t[3] === mk ? t[1] : 0); }, 0) : 0;
+    if (!(peso >= 95)) return null;
+    var a = serieDe(f.chave), b = serieDe(f.master);
+    if (!a || !b) return null;
+    function mapa(s) { var p = {}, m = s[0]; s[1].forEach(function (v) { if (v) p[m] = v; m = mesMais(m, 1); }); return p; }
+    var ca = mapa(a), cb = mapa(b), fim = mesMais(MES_ATUAL, -1);
+    if (!ca[fim] || !cb[fim]) fim = mesMais(fim, -1);
+    var ini = mesMais(fim, -12);
+    if (!ca[fim] || !cb[fim] || !ca[ini] || !cb[ini]) return null;
+    var g = ((cb[fim] / cb[ini]) / (ca[fim] / ca[ini]) - 1) * 100;
+    return g < -0.05 ? null : { pct: Math.max(0, g), ate: fim };
+  }
   function retornoIndice(kk, mes) {
     var s = B.bench && B.bench[kk];
     if (!s) return null;
@@ -330,7 +351,7 @@
         "está aqui dentro. A taxa de carregamento do plano não está na cota.</div>";
 
     // resumo
-    var taxa = ex.taxa_adm !== undefined ? brl(ex.taxa_adm, 2) + "% a.a." : "—";
+    var taxa = ex.taxa_adm !== undefined ? brl(ex.taxa_adm, 2) + "% a.a." : "—", custo = custoMedido(f, fi);
     var perf = ex.taxa_perf ? brl(ex.taxa_perf, 0) + "% do que passar de " +
       (ex.perf_pct && ex.perf_pct !== 100 ? brl(ex.perf_pct, 0) + "% do " : "") + (ex.perf_indice || "—") : (ex.data ? "não tem" : "—");
     var resg = ex.dias_conversao !== undefined ? "D+" + brl(ex.dias_conversao, 0) +
@@ -340,11 +361,20 @@
       cartao("Patrimônio", reais(f.pl), f.encerrado ? "último informe, " + mesExtenso(f.encerrado.slice(0, 7))
                                                     : "fim de " + mesExtenso(B.mesFechado)) +
       cartao("Cotistas", brl(f.cotistas, 0) || "—", "") +
-      cartao("Taxa de administração", taxa, ex.data ? "extrato de " + dmy(ex.data) : "sem extrato recente") +
+      cartao("Taxa de administração", taxa, ex.data ? "extrato da CVM de " + dmy(ex.data) : "sem extrato recente") +
+      (custo ? cartao("Custo medido na cota", brl(custo.pct, 2) + "% a.a.", "contra o master, 12 meses até " +
+        mesExtenso(custo.ate)) : "") +
       cartao("Taxa de performance", perf, "") +
       cartao("Aplicação mínima", ex.aplic_min !== undefined ? reais(ex.aplic_min) : "—", "") +
       cartao("Resgate", resg, ex.tipo_dia ? ex.tipo_dia.toLowerCase() : "") +
       cartao("Série desde", f.inicio ? mesExtenso(f.inicio) : "—", "") + "</dl>";
+    if (custo && (ex.taxa_adm === undefined || custo.pct - ex.taxa_adm >= 0.1))
+      h += '<div class="nota">O fundo rendeu <b>' + brl(custo.pct, 2) + "% ao ano a menos que o master</b>, e " +
+        "como aplica tudo nele, essa diferença é o que ele cobra de fato" +
+        (ex.taxa_adm !== undefined ? ", acima da taxa de " + brl(ex.taxa_adm, 2) + "% do extrato da CVM. " +
+        "Desde a Resolução CVM 175 a remuneração se divide entre administração, gestão e distribuição, e o " +
+        "extrato muitas vezes traz só uma parte; também pode estar desatualizado. Em caso de dúvida, " +
+        "vale o custo medido, que já desconta tudo" : "") + ".</div>";
 
     // rentabilidade
     h += '<h2 class="sec">Rentabilidade</h2><div class="bloco" id="rent"></div>';
