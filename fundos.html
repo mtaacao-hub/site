@@ -381,6 +381,17 @@
         "extrato muitas vezes traz só uma parte; também pode estar desatualizado. Em caso de dúvida, " +
         "vale o custo medido, que já desconta tudo" : "") + ".</div>";
 
+    // conferir na fonte: a taxa da ANBIMA (taxa global e cada prestador) e
+    // os documentos na CVM. So link -- nada e buscado da ANBIMA por nos: a API
+    // do ANBIMA Data exige reCAPTCHA. As buscas aceitam o CNPJ em ?q=
+    var cnpj = k.split("-")[0], fora = ' target="_blank" rel="noopener"';
+    h += '<p class="mini" style="margin:10px 0 0">Conferir na fonte: ' +
+      '<a href="https://data.anbima.com.br/busca/transparencia-de-taxas-de-fundos?q=' + cnpj + '"' + fora +
+      ">taxas na ANBIMA</a> (taxa global e de cada prestador) · " +
+      '<a href="https://data.anbima.com.br/busca/fundos?q=' + cnpj + '"' + fora + ">o fundo na ANBIMA</a> · " +
+      '<a href="https://cvmweb.cvm.gov.br/SWB/Sistemas/SCW/CPublica/CConsolFdo/ResultBuscaParticFdo.aspx?CNPJNome=' +
+      cnpj + '"' + fora + ">documentos na CVM</a></p>";
+
     // rentabilidade
     h += '<h2 class="sec">Rentabilidade</h2><div class="bloco" id="rent"></div>';
 
