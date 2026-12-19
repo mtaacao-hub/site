@@ -352,6 +352,11 @@
 
     // resumo
     var taxa = ex.taxa_adm !== undefined ? brl(ex.taxa_adm, 2) + "% a.a." : "—", custo = custoMedido(f, fi);
+    // o extrato e anual e e o administrador que preenche; com mais de um ano a
+    // taxa pode ter mudado (XP Credito Estruturado Seguros Prev: extrato de
+    // 23/10/2025 com 1% e 10% de performance, lamina de nov/2026 com 0,5% e 20%)
+    var velhoEx = ex.data && (Date.parse(HOJE) - Date.parse(ex.data)) / 864e5 > 365;
+    var fonteEx = ex.data ? "extrato da CVM de " + dmy(ex.data) + (velhoEx ? ", há mais de um ano" : "") : "sem extrato recente";
     var perf = ex.taxa_perf ? brl(ex.taxa_perf, 0) + "% do que passar de " +
       (ex.perf_pct && ex.perf_pct !== 100 ? brl(ex.perf_pct, 0) + "% do " : "") + (ex.perf_indice || "—") : (ex.data ? "não tem" : "—");
     var resg = ex.dias_conversao !== undefined ? "D+" + brl(ex.dias_conversao, 0) +
@@ -361,10 +366,10 @@
       cartao("Patrimônio", reais(f.pl), f.encerrado ? "último informe, " + mesExtenso(f.encerrado.slice(0, 7))
                                                     : "fim de " + mesExtenso(B.mesFechado)) +
       cartao("Cotistas", brl(f.cotistas, 0) || "—", "") +
-      cartao("Taxa de administração", taxa, ex.data ? "extrato da CVM de " + dmy(ex.data) : "sem extrato recente") +
+      cartao("Taxa de administração", taxa, fonteEx) +
       (custo ? cartao("Custo medido na cota", brl(custo.pct, 2) + "% a.a.", "contra o master, 12 meses até " +
         mesExtenso(custo.ate)) : "") +
-      cartao("Taxa de performance", perf, "") +
+      cartao("Taxa de performance", perf, ex.data ? fonteEx : "") +
       cartao("Aplicação mínima", ex.aplic_min !== undefined ? reais(ex.aplic_min) : "—", "") +
       cartao("Resgate", resg, ex.tipo_dia ? ex.tipo_dia.toLowerCase() : "") +
       cartao("Série desde", f.inicio ? mesExtenso(f.inicio) : "—", "") + "</dl>";
