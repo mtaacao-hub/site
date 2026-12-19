@@ -381,18 +381,10 @@
         "extrato muitas vezes traz só uma parte; também pode estar desatualizado. Em caso de dúvida, " +
         "vale o custo medido, que já desconta tudo" : "") + ".</div>";
 
-    // conferir na fonte: os documentos na CVM (regulamento, lamina, carteira).
-    // A ANBIMA saiu em 19/12/2026: as taxas de la sao digitadas pelo
-    // administrador sem conferencia (Itau Flexprev Privilege: taxa maxima
-    // global 0,05%, sem a estruturacao de previdencia e a custodia; o
-    // regulamento da ate 0,30%, e a cota mostra 0,27%)
-    var cnpj = k.split("-")[0];
-    h += '<p class="mini" style="margin:10px 0 0">Conferir na fonte: ' +
-      '<a href="https://cvmweb.cvm.gov.br/SWB/Sistemas/SCW/CPublica/CConsolFdo/ResultBuscaParticFdo.aspx?CNPJNome=' +
-      cnpj + '" target="_blank" rel="noopener">documentos do fundo na CVM</a></p>';
-
     // rentabilidade
     h += '<h2 class="sec">Rentabilidade</h2><div class="bloco" id="rent"></div>';
+    h += '<p class="mini" style="margin-top:10px"><a href="comparador.html#a=FI%3A' + encodeURIComponent(k) +
+      '&i=cdi,ipca">Comparar este fundo com outros ativos e índices →</a></p>';
 
     // carteira
     var cart = fi.carteira, cartDe = null;
@@ -435,8 +427,15 @@
       .filter(function (x) { return x[1]; });
     h += '<h2 class="sec">Cadastro</h2><div class="bloco lista"><dl>' + cad.map(function (x) {
       return "<dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl></div>";
-    h += '<p class="mini" style="margin-top:10px"><a href="comparador.html#a=FI%3A' + encodeURIComponent(k) +
-      '&i=cdi,ipca">Comparar este fundo com outros ativos e índices →</a></p>';
+    // conferir na fonte: os documentos na CVM (regulamento, lamina, carteira).
+    // A ANBIMA saiu em 19/12/2026: as taxas de la sao digitadas pelo
+    // administrador sem conferencia (Itau Flexprev Privilege: taxa maxima
+    // global 0,05%, sem a estruturacao de previdencia e a custodia; o
+    // regulamento da ate 0,30%, e a cota mostra 0,27%)
+    var cnpj = k.split("-")[0];
+    h += '<p class="mini" style="margin:10px 0 0">Conferir na fonte: ' +
+      '<a href="https://cvmweb.cvm.gov.br/SWB/Sistemas/SCW/CPublica/CConsolFdo/ResultBuscaParticFdo.aspx?CNPJNome=' +
+      cnpj + '" target="_blank" rel="noopener">documentos do fundo na CVM</a></p>';
 
     $("conteudo").innerHTML = h;
     desenharRent(f);
