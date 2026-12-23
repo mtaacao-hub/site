@@ -562,6 +562,8 @@
         (kb === 1 ? '' : kb < 1
           ? '; ' + Math.round(1 / kb) + ' BDRs valem 1 ação, e LPA e VPA abaixo são por ação'
           : '; cada BDR vale ' + String(kb).replace('.', ',') + ' ações, e LPA e VPA abaixo são por ação') + '</span>');
+    } else if (m.lote_cotacao) {
+      avisos.push('<span class="tag">cotada por lote: o preço é de ' + m.lote_cotacao + ' ações; LPA e VPA abaixo são por ação</span>');
     } else if (m.acoes_por_unit) {
       var ehUnit = /11$/.test(ticker);
       avisos.push('<span class="tag">' + (ehUnit
