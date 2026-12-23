@@ -760,6 +760,8 @@
   // preco do lote, e o acoes_por_unit vem multiplicado pelo lote. A carteira
   // guarda quantidade em ACOES, entao tudo vira preco por acao na carga:
   // preco / lote e acoes_por_unit / lote (o teto continua o da ficha, por acao)
+  // casas do preco por acao/cota: 2 + as do lote (100 -> 4, 1.000 -> 5)
+  function casasLote(d) { return d && d.lote > 1 ? 2 + Math.round(Math.log(d.lote) / Math.LN10) : 2; }
   function porAcao(m) {
     var l = m && m.lote_cotacao;
     if (!(l > 1)) return m;
@@ -992,7 +994,7 @@
       var d = dadosDo(p.ticker);
       p.preco = d ? d.mercado.preco : null;
       // cotado por lote: o preco por acao tem centavos de centavo
-      p.casasPreco = d && d.lote ? 4 : 2;
+      p.casasPreco = casasLote(d);
       p.atual = p.preco ? p.preco * p.qtd : null;
       p.lucro = p.atual === null ? null : p.atual - p.custo;
       p.dpa = d ? (d.mercado.dpa !== undefined ? d.mercado.dpa : null) : null;
@@ -2306,9 +2308,10 @@
     } else if (c === "A") {
       var tk = bruto.toUpperCase(), d = DADOS[tk];
       if (d && d.mercado && d.mercado.preco)
-        h = "Fechamento de " + esc(tk) + " em " + dmy(d.mercado.data) + ": <b>R$ " + brl(d.mercado.preco, d.lote ? 4 : 2) + "</b>" +
-          (d.lote ? " por ação (a B3 cota por lote de " + d.lote + ": R$ " + brl(d.mercado.preco * d.lote, 2) +
-                    " o lote; lance a quantidade em ações e o preço por ação)" : "") +
+        h = "Fechamento de " + esc(tk) + " em " + dmy(d.mercado.data) + ": <b>R$ " + brl(d.mercado.preco, casasLote(d)) + "</b>" +
+          (d.lote ? (d.etf ? " por cota" : " por ação") + " (a B3 cota por lote de " + brl(d.lote, 0) + ": R$ " +
+                    brl(d.mercado.preco * d.lote, 2) + " o lote; lance a quantidade em " + (d.etf ? "cotas" : "ações") +
+                    " e o preço de cada uma)" : "") +
           usar(d.mercado.preco) + (data < d.mercado.data ? " — numa operação antiga, vale o preço da nota de corretagem" : "");
     }
     el.innerHTML = h; el.hidden = !h;
@@ -2580,7 +2583,9 @@
       var x = b.etfs[t];
       // o BDI 14 traz tambem Fiagro, FI-Infra e FIP-IE (`tipo` desde 01/12/2026)
       var rot = { etf: "ETF", fiagro: "Fiagro", "fi-infra": "FI-Infra", fip: "FIP-IE", outro: "Fundo" }[x.tipo] || "ETF";
-      DADOS[t] = { mercado: { preco: x.preco, data: x.data, volume: x.volume },
+      // FNAM11/FNOR11 sao cotados por 1.000 cotas (etfs[t].lote_cotacao)
+      DADOS[t] = { mercado: porAcao({ preco: x.preco, data: x.data, volume: x.volume, lote_cotacao: x.lote_cotacao }),
+                   lote: x.lote_cotacao > 1 ? x.lote_cotacao : 0,
                    resumo: {}, nome: /^ETF /.test(x.nome) && rot === "ETF" ? x.nome : x.nome + " (" + rot + ")", setor: rot, etf: true,
                    // desdobramento de ETF (CHIP11, SPXI11, BITI11), como no FII
                    eventos: eventosDe(x, t) };
