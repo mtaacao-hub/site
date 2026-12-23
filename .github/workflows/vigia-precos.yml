@@ -76,6 +76,12 @@ jobs:
                       except Exception:
                           falhas += 1
                   dia -= dt.timedelta(1)
+              if b3 is None:   # a B3 responde daqui? o arquivo do pregao do site tem que existir
+                  try:
+                      print("arquivo da B3 do pregao do site:", len(baixar(B3.format(pregao))), "bytes")
+                  except Exception as e:
+                      print(f"B3 nao respondeu: {e}")
+                      falhas += 1
               print(f"site {pregao}, B3 {b3 or 'nada mais novo'}, falhas na B3 {falhas}")
               if b3:
                   problema = f"O site esta no pregao de {pregao:%d/%m} e a B3 ja publicou o de {b3:%d/%m}."
