@@ -320,8 +320,11 @@
     if (a.tipo === "A") {
       var h = B.hist && B.hist[a.id], d = B.dados[a.id];
       if (!h) return null;
-      h.forEach(function (x) { if (x[1] > 0) p.push([x[0], x[1] / fatorAte(a.id, x[0])]); });
-      if (d && d.preco && d.data && (!p.length || d.data > p[p.length - 1][0])) p.push([d.data, d.preco]);
+      // papel cotado por lote na B3 (RAIZ53/RAIZ55 = 100 acoes, `lote_cotacao`):
+      // preco e historico vem no do lote; o provento e por acao, entao divide
+      var l = d && d.lote > 1 ? d.lote : 1;
+      h.forEach(function (x) { if (x[1] > 0) p.push([x[0], x[1] / l / fatorAte(a.id, x[0])]); });
+      if (d && d.preco && d.data && (!p.length || d.data > p[p.length - 1][0])) p.push([d.data, d.preco / l]);
     } else if (a.tipo === "TD") {
       var t = B.tesouro && B.tesouro[a.id];
       if (!t) return null;
@@ -1121,7 +1124,7 @@
         var e = b.empresas[cnpj];
         Object.keys(e.mercado || {}).forEach(function (t) {
           B.dados[t] = { nome: e.nome, preco: e.mercado[t].preco, data: e.mercado[t].data, volume: e.mercado[t].volume,
-                         eventos: eventosDe(e, t) };
+                         lote: e.mercado[t].lote_cotacao, eventos: eventosDe(e, t) };
         });
       });
       Object.keys(b.etfs || {}).forEach(function (t) {

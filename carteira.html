@@ -755,6 +755,19 @@
   var YIELD_BAZIN = 6, DESCONTO = 12, PERPETUIDADE = 4;
   // `m`: o teto e por acao ON-equivalente; o papel vale acoes_por_unit delas
   // (unit: soma das acoes; IGTI4: 3, porque a PN tem 3x o direito da ON)
+  // Papel cotado por LOTE na B3 (FATCOT; RAIZ53/RAIZ55 = 100 acoes, campo
+  // mercado.lote_cotacao desde 22/12/2026): o `preco` e o historico.json vem no
+  // preco do lote, e o acoes_por_unit vem multiplicado pelo lote. A carteira
+  // guarda quantidade em ACOES, entao tudo vira preco por acao na carga:
+  // preco / lote e acoes_por_unit / lote (o teto continua o da ficha, por acao)
+  function porAcao(m) {
+    var l = m && m.lote_cotacao;
+    if (!(l > 1)) return m;
+    var c = {}; Object.keys(m).forEach(function (k) { c[k] = m[k]; });
+    if (c.preco) c.preco = c.preco / l;
+    c.acoes_por_unit = (c.acoes_por_unit || l) / l;
+    return c;
+  }
   function tetoMedio(r, m) {
     var v = [], dpa = r.dpa_60m !== undefined ? r.dpa_60m : r.dpa_declarado;
     if (dpa > 0) v.push(dpa / (YIELD_BAZIN / 100));
@@ -978,6 +991,8 @@
       }
       var d = dadosDo(p.ticker);
       p.preco = d ? d.mercado.preco : null;
+      // cotado por lote: o preco por acao tem centavos de centavo
+      p.casasPreco = d && d.lote ? 4 : 2;
       p.atual = p.preco ? p.preco * p.qtd : null;
       p.lucro = p.atual === null ? null : p.atual - p.custo;
       p.dpa = d ? (d.mercado.dpa !== undefined ? d.mercado.dpa : null) : null;
@@ -1058,8 +1073,8 @@
       return "<tr><td>" + linkFicha(p.ticker, p.classe, rotulo(p.ticker, p.classe)) + nota + "</td>" +
         (p.classe === "RF" ? '<td class="na">—</td><td class="na">—</td><td class="na">—</td>' :
         "<td>" + brl(p.qtd, p.casas) + "</td>" +
-        "<td>" + num(p.pm) + "</td>" +
-        "<td>" + num(p.preco) + "</td>") +
+        "<td>" + num(p.pm, p.casasPreco) + "</td>" +
+        "<td>" + num(p.preco, p.casasPreco) + "</td>") +
         "<td>" + num(p.atual) + "</td>" +
         "<td>" + sinal(p.lucro) + "</td>" +
         "<td>" + (p.custo && p.lucro !== null && p.lucro !== undefined ? sinal(p.lucro / p.custo * 100, 1, "%") : "—") + "</td>" +
@@ -1104,10 +1119,10 @@
         if (p.cotData) av.push("cotação de " + dmy(p.cotData));
         return "<tr><td>" + linkFicha(p.ticker, "A", p.ticker) +
           (av.length ? '<div class="mini alerta">' + esc(av.join(" · ")) + "</div>" : "") +
-          "</td><td>" + num(p.preco) + "</td>" +
-          "<td>" + num(p.teto) + "</td>" +
+          "</td><td>" + num(p.preco, p.casasPreco) + "</td>" +
+          "<td>" + num(p.teto, p.casasPreco) + "</td>" +
           "<td>" + sinal(p.margem, 1, "%") + "</td>" +
-          "<td>" + num(p.pm) + "</td>" +
+          "<td>" + num(p.pm, p.casasPreco) + "</td>" +
           "<td>" + sinal((p.teto / p.pm - 1) * 100, 1, "%") + "</td></tr>";
       }).join("") : '<tr><td colspan="6" class="na">Sem método aplicável às suas posições.</td></tr>') +
       "</tbody></table></div>";
@@ -1255,6 +1270,11 @@
                  lotesDaCarteira()])
       .then(function (r) {
         CMP.hist = r[0]; CMP.bench = r[1] && r[1].series; CMP.prov = r[2];
+        // papel cotado por lote: a cotacao historica tambem vira por acao
+        Object.keys(DADOS).forEach(function (t) {
+          var l = DADOS[t].lote, h = CMP.hist && CMP.hist[t];
+          if (l && h) CMP.hist[t] = h.map(function (x) { return [x[0], x[1] / l]; });
+        });
         CMP.carregado = true;
         // com o proventos.json na mao, o ETF/Fiagro ganha o provento de 12m
         if (OPS.some(function (o) { return DADOS[o.ticker] && DADOS[o.ticker].etf; })) render();
@@ -2286,7 +2306,9 @@
     } else if (c === "A") {
       var tk = bruto.toUpperCase(), d = DADOS[tk];
       if (d && d.mercado && d.mercado.preco)
-        h = "Fechamento de " + esc(tk) + " em " + dmy(d.mercado.data) + ": <b>R$ " + brl(d.mercado.preco, 2) + "</b>" +
+        h = "Fechamento de " + esc(tk) + " em " + dmy(d.mercado.data) + ": <b>R$ " + brl(d.mercado.preco, d.lote ? 4 : 2) + "</b>" +
+          (d.lote ? " por ação (a B3 cota por lote de " + d.lote + ": R$ " + brl(d.mercado.preco * d.lote, 2) +
+                    " o lote; lance a quantidade em ações e o preço por ação)" : "") +
           usar(d.mercado.preco) + (data < d.mercado.data ? " — numa operação antiga, vale o preço da nota de corretagem" : "");
     }
     el.innerHTML = h; el.hidden = !h;
@@ -2545,9 +2567,9 @@
     Object.keys(b.empresas).forEach(function (cnpj) {
       var e = b.empresas[cnpj];
       Object.keys(e.mercado || {}).forEach(function (t) {
-        DADOS[t] = { mercado: e.mercado[t], resumo: e.resumo || {}, nome: e.nome,
+        DADOS[t] = { mercado: porAcao(e.mercado[t]), resumo: e.resumo || {}, nome: e.nome,
                      setor: e.setor_b3 || e.setor, eventos: eventosDe(e, t),
-                     sec: e.fonte === "sec" };
+                     sec: e.fonte === "sec", lote: e.mercado[t].lote_cotacao > 1 ? e.mercado[t].lote_cotacao : 0 };
       });
     });
     // ETF: so cotacao, sem fundamento -- resumo vazio faz o tetoMedio sair
